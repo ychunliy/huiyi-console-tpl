@@ -21,7 +21,8 @@ exports.importCend = async (req, res) => {
         data
       });
     }
-    res.status(200).json({ code: 200, message: '导入完成', data });
+    const hasIssues = data.failed > 0 || data.skipped > 0 || data.issues?.length > 0;
+    res.status(200).json({ code: 200, message: hasIssues ? '导入已处理，请查看跳过或异常明细' : '导入完成', data });
   } catch (error) {
     console.error('C端订单导入失败：', error);
     res.status(500).json({ code: 500, message: '导入失败：' + error.message });

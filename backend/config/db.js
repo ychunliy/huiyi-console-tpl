@@ -32,12 +32,14 @@ const db = pool.promise();
 
 // ===== 连接池心跳：每30秒 ping 一次，防止 MySQL 服务端断开空闲连接 =====
 setInterval(async () => {
+  let connection;
   try {
-    const connection = await pool.getConnection();
+    connection = await db.getConnection();
     await connection.ping();
-    connection.release();
   } catch (err) {
     console.error('💔 [DB] 心跳检测失败:', err.message);
+  } finally {
+    if (connection) connection.release();
   }
 }, 30000);
 

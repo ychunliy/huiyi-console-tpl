@@ -39,12 +39,23 @@
         </div>
         <div class="result-main">
           <template v-if="type === 'cend'">
-            本次导入 <b>{{ result.total }}</b> 笔订单
+            本次成功处理 <b>{{ result.total }}</b> 笔订单
           </template>
           <template v-else>
             本次导入 <b>{{ result.orders }}</b> 单 / <b>{{ result.items }}</b> 行明细 / 金额
             <b>¥{{ formatAmount(result.amount) }}</b>
           </template>
+        </div>
+        <div v-if="type === 'cend' && result.inserted !== undefined" class="result-sub">
+          新增 {{ result.inserted }} 单，更新 {{ result.updated }} 单，无变化 {{ result.unchanged }} 单，
+          冲突或重复跳过 {{ result.skipped }} 单，异常 {{ result.failed }} 项
+          <span v-if="result.financialFilled">；写入或更新金额 {{ result.financialFilled }} 单</span>
+        </div>
+        <div v-for="warning in result.warnings || []" :key="warning" class="result-sub">{{ warning }}</div>
+        <div v-if="result.issues?.length" class="file-list">
+          <div v-for="(issue, index) in result.issues" :key="index" class="result-sub">
+            {{ issue.orderNo ? `订单 ${issue.orderNo}` : issue.row ? `文件第 ${issue.row} 行` : '' }}：{{ issue.reason }}
+          </div>
         </div>
         <div v-if="type === 'cend' && platformList.length" class="platform-list">
           <span v-for="p in platformList" :key="p.key" class="platform-item">
@@ -61,7 +72,7 @@
           <div v-for="f in result.files" :key="f.name" class="file-row">
             <span class="file-name" :title="f.name">{{ f.name }}</span>
             <span v-if="f.error" class="file-error">{{ f.error }}</span>
-            <span v-else class="file-ok">{{ f.count }} 条</span>
+            <span v-else class="file-ok">{{ f.duplicateFile ? '重复文件，已跳过' : `识别 ${f.count} 单` }}</span>
           </div>
         </div>
       </div>
@@ -97,7 +108,7 @@ const result = ref<any>(null)
 
 const hintText = computed(() =>
   props.type === 'cend'
-    ? '支持 Shopify（orders_*.csv + order_lines_*.csv）、聚水潭 orders_raw.json、1688 orders_export*.csv、天猫 ExportOrderList*.xlsx'
+    ? '领星 Excel（仅 Shopify，每次一份）以本次导入文件为准，已有订单更新、新订单新增，未包含的订单保留。缺失或异常值会提示，保留原值。完整导入请选择“全部”。原 CSV、JSON、天猫 Excel 仍可导入。'
     : '支持金蝶「销售订单」月报 Excel（表头需包含「单据编号行」），可一次选择多个月报文件'
 )
 
@@ -141,7 +152,8 @@ const handleSubmit = async () => {
     const { data: res } = props.type === 'cend' ? await importOrders(formData) : await importB2bOrders(formData)
     if (res.code === 200) {
       result.value = res.data
-      ElMessage.success(res.message || '导入完成')
+      if (res.data.failed || res.data.skipped || res.data.issues?.length) ElMessage.warning(res.message || '请查看导入结果');
+      else ElMessage.success(res.message || '导入完成')
       emit('success')
     } else {
       ElMessage.error(res.message || '导入失败')

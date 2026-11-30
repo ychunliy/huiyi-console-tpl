@@ -11,6 +11,7 @@ const path = require('path');
 const ExcelJS = require('exceljs');
 const XLSX = require('xlsx');
 const db = require('../config/db');
+const { isLingxingHeader, parseLingxingWorkbook, saveLingxingOrders } = require('./lingxing-excel.service');
 
 // ---------- 通用工具 ----------
 const EMPTY = (v) => (v === undefined || v === null || String(v).trim() === '' || String(v).trim() === '-' ? null : String(v).trim());
@@ -560,6 +561,8 @@ function detectExcelKind(buffer) {
   const wb = XLSX.read(buffer, { type: 'buffer' });
   const ws = wb.Sheets[wb.SheetNames[0]];
   const asText = (arr) => (arr || []).map((v) => String(v));
+  const firstRows = XLSX.utils.sheet_to_json(ws, { header: 1, range: 0, blankrows: false });
+  if (isLingxingHeader(firstRows[0])) return 'lingxing';
   const rows2 = XLSX.utils.sheet_to_json(ws, { header: 1, range: 1, blankrows: false });
   const header2 = asText(rows2[0]);
   if (header2.some((h) => h.includes('单据编号'))) return 'b2b';
@@ -599,6 +602,8 @@ async function importCendFiles(files, range = 'today') {
   const allRows = [];
   const shopifyOrderGroups = [];
   const shopifyLineRows = [];
+  const fileHashes = new Set();
+  const importWarnings = [];
 
   for (const f of files) {
     const name = f.originalname || '未命名文件';
@@ -635,10 +640,28 @@ async function importCendFiles(files, range = 'today') {
       } else if (ext === '.xlsx' || ext === '.xls') {
         const kind = detectExcelKind(f.buffer);
         if (kind === 'b2b') throw new Error('这是 B 端月报，请到「B端订单」页面导入');
-        if (kind !== 'tmall') throw new Error('无法识别的 Excel，未找到「订单编号」表头');
-        item.platform = 'tmall';
-        const dict = await readTmallRows(f.buffer);
-        built = buildTmallRows(dict, name, today);
+        if (kind === 'lingxing') {
+          const parsed = parseLingxingWorkbook(f.buffer, name);
+          item.platform = 'shopify';
+          item.source = 'lingxing-excel';
+          item.sourceLines = parsed.sourceLines;
+          item.failed = parsed.errors.length;
+          item.issues = [...parsed.errors, ...parsed.skipped];
+          item.skippedLines = parsed.skipped.length;
+          if (fileHashes.has(parsed.fileHash)) {
+            item.duplicateFile = true;
+            item.skipped = parsed.orders.length;
+            built = [];
+          } else {
+            fileHashes.add(parsed.fileHash);
+            built = parsed.orders;
+          }
+        } else {
+          if (kind !== 'tmall') throw new Error('无法识别的 Excel，请上传受支持的领星多平台订单列表或天猫订单文件');
+          item.platform = 'tmall';
+          const dict = await readTmallRows(f.buffer);
+          built = buildTmallRows(dict, name, today);
+        }
       } else {
         throw new Error('仅支持 .csv / .json / .xlsx / .xls 文件');
       }
@@ -678,20 +701,52 @@ async function importCendFiles(files, range = 'today') {
     }
   }
 
-  const saved = await saveCendOrders(kept);
+  const lingxingRows = kept.filter(row => row.raw_data?.source === 'lingxing-excel');
+  const legacyRows = kept.filter(row => row.raw_data?.source !== 'lingxing-excel');
+  // Avoid ambiguous writes from different formats/snapshots in the same request.
+  if (lingxingRows.length && (legacyRows.length || fileResults.filter(file => file.source === 'lingxing-excel' && !file.duplicateFile && !file.error).length > 1)) {
+    throw new Error('领星文件请一次只导入一份，不要与其他文件或其他格式同时导入');
+  }
+  let lingxingResult = null;
+  if (lingxingRows.length) {
+    const noGroups = new Map();
+    for (const row of lingxingRows) noGroups.set(row.order_no, (noGroups.get(row.order_no) || 0) + 1);
+    const collisions = lingxingRows.filter(row => noGroups.get(row.order_no) > 1);
+    const safeRows = lingxingRows.filter(row => noGroups.get(row.order_no) === 1);
+    lingxingResult = await saveLingxingOrders(db, safeRows);
+    lingxingResult.skipped += collisions.length;
+    lingxingResult.issues.push(...collisions.map(row => ({ orderNo: row.order_no, reason: '文件内不同店铺存在相同平台订单号，已跳过' })));
+  }
+  const legacySaved = await saveCendOrders(legacyRows);
+  const saved = legacySaved + (lingxingResult ? lingxingResult.inserted + lingxingResult.updated + lingxingResult.unchanged : 0);
+  if (fileResults.some(file => file.source === 'lingxing-excel')) {
+    importWarnings.push('领星文件只同步 Shopify：按原 Shopify 口径，将明细“订单金额”合计同时写入订单金额和实付金额，以文件有效值（含0）更新已有金额和币种。币种读取单元格格式，$ 按 USD 处理；缺失或异常金额、文件未提供的退款数据保留原值。');
+    importWarnings.push('以本次导入文件的有效字段更新订单，未包含的订单保留；缺失字段保留原值。下单、发货时间沿用原导入规则，不做时区换算。文件未提供业绩标记，已有值保留，新订单暂不计入业绩。');
+  }
 
   const byPlatform = {};
   for (const r of kept) byPlatform[r.platform] = (byPlatform[r.platform] || 0) + 1;
+  if (lingxingResult) byPlatform.shopify = saved;
 
   return {
     range,
     refDate,
-    total: kept.length,
+    total: saved,
     saved,
     skippedByRange,
     skippedNoDate,
     byPlatform,
     files: fileResults,
+    ...(fileResults.some(file => file.source === 'lingxing-excel') ? {
+      inserted: lingxingResult?.inserted || 0,
+      updated: lingxingResult?.updated || 0,
+      unchanged: lingxingResult?.unchanged || 0,
+      financialFilled: lingxingResult?.financialFilled || 0,
+      skipped: (lingxingResult?.skipped || 0) + fileResults.reduce((sum, file) => sum + (file.duplicateFile ? file.skipped : 0), 0),
+      failed: fileResults.reduce((sum, file) => sum + (file.failed || 0) + (file.error ? 1 : 0), 0),
+      issues: [...fileResults.flatMap(file => file.issues || []), ...(lingxingResult?.issues || [])],
+      warnings: importWarnings,
+    } : {}),
   };
 }
 

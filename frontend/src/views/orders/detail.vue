@@ -287,7 +287,7 @@ const fetchDetail = async () => {
 const goBack = () => router.push('/orders')
 
 const currencySymbol = (currency: string | null) =>
-  currency === 'USD' ? '$' : currency === 'EUR' ? '€' : '¥'
+  currency === 'USD' ? '$' : currency === 'EUR' ? '€' : currency === 'GBP' ? '£' : '¥'
 
 const formatAmount = (amount: any, currency: string | null) => {
   if (amount === null || amount === undefined || amount === '') return '-'
