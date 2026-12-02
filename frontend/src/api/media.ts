@@ -1,11 +1,19 @@
 import axios from 'axios'
 import { baseURL } from '@/utils/request'
+import { handleUnauthorized } from '@/utils/session'
 export const mediaRequest = axios.create({ baseURL, timeout: 600000 })
 mediaRequest.interceptors.request.use(config => {
   const token = localStorage.getItem('token')
   if (token) config.headers.Authorization = `Bearer ${token}`
   return config
 })
+mediaRequest.interceptors.response.use(
+  response => response,
+  async error => {
+    if (axios.isAxiosError(error)) await handleUnauthorized(error, true)
+    return Promise.reject(error)
+  }
+)
 // Media uploads deliberately do not retry automatically to avoid duplicate uploads.
 export interface MediaAsset {
   id: string; name: string; kind: 'image' | 'video'; type: string; series: string; model: string;

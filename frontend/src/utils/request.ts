@@ -1,4 +1,5 @@
 import axios, { type AxiosError, type AxiosRequestConfig } from 'axios'
+import { handleUnauthorized, isLoginRequest } from './session'
 
 export const baseURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000'
 
@@ -7,8 +8,6 @@ const request = axios.create({
   timeout: 15000
 })
 
-const whiteList = ['/api/users/login']
-
 const MAX_RETRIES = 2
 const RETRY_DELAY = 1000
 
@@ -16,7 +15,7 @@ const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
 const shouldRetry = (error: AxiosError): boolean => {
   if (!error.config) return false
-  if (error.config.url && whiteList.some(path => error.config!.url!.includes(path))) {
+  if (isLoginRequest(error.config.url)) {
     return false
   }
   if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') return true
@@ -27,7 +26,7 @@ const shouldRetry = (error: AxiosError): boolean => {
 
 request.interceptors.request.use(
   (config) => {
-    const isWhiteListed = whiteList.some(path => config.url?.includes(path))
+    const isWhiteListed = isLoginRequest(config.url)
     if (!isWhiteListed) {
       const token = localStorage.getItem('token')
       if (token) {
@@ -59,14 +58,7 @@ request.interceptors.response.use(
       return request(config)
     }
 
-    if (error.response && error.response.status === 401) {
-      const isLoginRequest = config.url?.includes('/api/login') || config.url?.includes('/api/users/login')
-      if (!isLoginRequest) {
-        localStorage.removeItem('token')
-        localStorage.removeItem('userInfo')
-        window.location.href = '/login'
-      }
-    }
+    await handleUnauthorized(error)
 
     return Promise.reject(error)
   }

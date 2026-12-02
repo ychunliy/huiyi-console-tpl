@@ -14,7 +14,7 @@ function generateToken(user) {
       department_id: user.department_id ?? null
     },
     JWT_SECRET,
-    { expiresIn: '24h' }
+    { expiresIn: '3d' }
   );
 }
 

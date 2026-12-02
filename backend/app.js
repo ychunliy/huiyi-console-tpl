@@ -118,7 +118,7 @@ process.on('unhandledRejection', (reason) => {
 });
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
+app.listen(PORT, process.env.HOST, () => {
   console.log(`✅ 后端服务已运行在 http://localhost:${PORT}`);
   // 产品系列表初始化（建表 + 补齐默认系列，幂等）
   require('./db/ensure-product-series')()

@@ -19,6 +19,7 @@
         <div class="right-content">
           <h3 class="right-title">欢迎登录</h3>
           <p class="right-subtitle">请使用您的账号登录管理系统</p>
+          <el-alert v-if="route.query.reason === 'expired'" title="登录已失效，请重新登录" type="warning" :closable="false" show-icon style="margin-bottom: 18px" />
           <el-form
             ref="formRef"
             :model="loginForm"
@@ -64,12 +65,13 @@
 
 <script setup lang="ts">
 import { ref, reactive } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { User, Lock } from '@element-plus/icons-vue'
 import { login } from '../../api/user'
 
 const router = useRouter()
+const route = useRoute()
 const formRef = ref()
 const isLoading = ref(false)
 

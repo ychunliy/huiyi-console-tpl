@@ -4,8 +4,10 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "test:session": "node --test tests/session.test.mjs",
     "dev": "vite",
     "build": "vue-tsc -b && vite build",
+    "build:staging": "vue-tsc -b && vite build --mode staging",
     "preview": "vite preview"
   },
   "dependencies": {

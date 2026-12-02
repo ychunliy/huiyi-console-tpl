@@ -1,4 +1,5 @@
 // config/db.js
+require('./load-env');
 // 本地开发 / 独立脚本无环境变量时，兜底读取 backend/.env（不覆盖已有变量；
 // 生产 PM2 在 ecosystem.config.js 中显式注入 DB_*，优先级更高）
 if (!process.env.DB_USER) {
@@ -16,7 +17,7 @@ const mysql = require('mysql2');
 const pool = mysql.createPool({
     host: process.env.DB_HOST || '127.0.0.1',
     user: process.env.DB_USER || 'console-backend',
-    password: process.env.DB_PASSWORD || '76NCneXiAGBXYSSy',
+    password: process.env.DB_PASSWORD || '',
     database: process.env.DB_NAME || 'console-backend',
     port: parseInt(process.env.DB_PORT || '3306'),
     connectionLimit: 20,

@@ -30,6 +30,9 @@ async function initDB() {
         name VARCHAR(100) NOT NULL UNIQUE COMMENT '部门名称',
         parent_id INT DEFAULT NULL COMMENT '父部门ID',
         sort_order INT NOT NULL DEFAULT 0 COMMENT '排序',
+        manager_id INT DEFAULT NULL COMMENT '部门管理员用户ID',
+        description VARCHAR(255) DEFAULT NULL COMMENT '部门描述',
+        status TINYINT NOT NULL DEFAULT 1 COMMENT '状态: 1=启用, 0=停用',
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间'
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='部门表'
     `);

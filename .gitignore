@@ -25,6 +25,8 @@ Thumbs.db
 # Environment
 .env
 .env.local
+.env.staging
+!frontend/.env.staging
 
 # Uploads (保留目录结构，忽略具体文件)
 backend/uploads/*.webp

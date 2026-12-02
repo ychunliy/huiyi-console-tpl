@@ -4,12 +4,7 @@
  * 特点：可重复执行（列存在性检查 + INSERT IGNORE）
  */
 const db = require('../config/db');
-
-const COLUMNS = [
-  { name: 'manager_id', ddl: "ADD COLUMN `manager_id` INT DEFAULT NULL COMMENT '部门管理员用户ID'" },
-  { name: 'description', ddl: "ADD COLUMN `description` VARCHAR(255) DEFAULT NULL COMMENT '部门描述'" },
-  { name: 'status', ddl: "ADD COLUMN `status` TINYINT NOT NULL DEFAULT 1 COMMENT '状态: 1=启用, 0=停用'" }
-];
+const migrateDepartments = require('./migrate-departments');
 
 const PERMISSIONS = [
   // 用户管理
@@ -67,15 +62,6 @@ const ROLE_GRANTS = {
   ],
   user: ['product:list', 'product:view', 'order:list', 'order:view', 'shopstats:view', 'task:list']
 };
-
-async function columnExists(table, column) {
-  const [rows] = await db.query(
-    `SELECT 1 FROM information_schema.COLUMNS
-     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ? LIMIT 1`,
-    [table, column]
-  );
-  return rows.length > 0;
-}
 
 async function indexExists(table, indexName) {
   const [rows] = await db.query(
@@ -145,14 +131,8 @@ async function migrate() {
     await ensureRoleTables();
 
     // 1. departments 扩展字段
-    for (const col of COLUMNS) {
-      if (await columnExists('departments', col.name)) {
-        console.log(`- departments.${col.name} 已存在，跳过`);
-      } else {
-        await db.query(`ALTER TABLE departments ${col.ddl}`);
-        console.log(`+ departments.${col.name} 添加成功`);
-      }
-    }
+    const addedColumns = await migrateDepartments(db);
+    console.log(`+ 部门字段已就绪，新增 ${addedColumns.length} 项`);
 
     // 2. 系统角色（含部门管理员）
     for (const [name, displayName, description, isSystem] of ROLES) {
