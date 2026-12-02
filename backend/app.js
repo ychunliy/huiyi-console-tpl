@@ -1,3 +1,4 @@
+require('./config/load-env');
 // app.js
 const express = require('express');
 const path = require('path');
@@ -86,6 +87,9 @@ app.use('/api/orders', orderRoutes);
 // 挂载B端订单路由
 const b2bOrderRoutes = require('./routes/b2b-orders.routes');
 app.use('/api/b2b-orders', b2bOrderRoutes);
+
+// 素材与 H5 账号管理：沿用 ERP JWT 和全局管理员权限
+app.use('/api/media-admin', require('./routes/media-admin.routes'));
 
 // 健康检查
 app.get('/api/health', (_req, res) => {

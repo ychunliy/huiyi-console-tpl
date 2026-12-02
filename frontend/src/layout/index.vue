@@ -17,6 +17,8 @@
         </el-sub-menu>
         <el-menu-item index="/shop-stats">店铺数据</el-menu-item>
         <el-menu-item index="/logistics">物流管理</el-menu-item>
+        <el-menu-item v-if="canManageMedia" index="/materials">素材管理</el-menu-item>
+        <el-menu-item v-if="canManageMedia" index="/h5-login-info">H5登录信息</el-menu-item>
         <!-- <el-menu-item index="/inventory">库存管理</el-menu-item> -->
         <el-menu-item v-if="canManageOrg" index="/departments">部门管理</el-menu-item>
       </el-menu>
@@ -70,6 +72,8 @@ const userInfo = ref({
   role: '',
   department_name: ''
 })
+
+const canManageMedia = computed(() => ['super_admin', 'admin'].includes(userInfo.value.role))
 
 const canManageOrg = computed(() =>
   ['super_admin', 'dept_admin'].includes(userInfo.value.role)

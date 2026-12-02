@@ -43,6 +43,14 @@ const routes = [
         meta: { title: '产品详情', requiresAuth: true }
       },
       {
+        path: 'materials', name: 'Materials', component: () => import('../views/materials/index.vue'),
+        meta: { title: '素材管理', requiresAuth: true }
+      },
+      {
+        path: 'h5-login-info', name: 'H5LoginInfo', component: () => import('../views/h5Accounts/index.vue'),
+        meta: { title: 'H5登录信息', requiresAuth: true }
+      },
+      {
         path: 'departments',
         name: 'Departments',
         component: () => import('../views/departments/index.vue'),
@@ -142,6 +150,12 @@ router.beforeEach((to, _from, next) => {
     currentUser = null
   }
   const currentRole = currentUser?.role
+
+  // 素材与 H5 账号管理仅限超级管理员和管理员
+  if (['/materials', '/h5-login-info'].includes(to.path) && !['super_admin', 'admin'].includes(currentRole || '')) {
+    next('/homeView')
+    return
+  }
 
   // 部门管理：超级管理员 + 部门管理员（部门管理员仅能看本部门及其下级）
   if (to.path.startsWith('/departments')) {
