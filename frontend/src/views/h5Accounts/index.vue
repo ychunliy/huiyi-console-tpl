@@ -1,6 +1,6 @@
 <template>
   <section class="h5-accounts">
-    <div class="page-heading"><div><h2>H5登录信息</h2><p>管理 PC / H5 素材库的登录账号。</p></div><el-button type="primary" @click="open()">新增登录账号</el-button></div>
+    <div class="page-heading"><div><h2>登录信息</h2><p>管理 PC / H5 素材库的登录账号。</p></div><el-button type="primary" @click="open()">新增登录账号</el-button></div>
     <el-alert v-if="error" :title="error" type="error" :closable="false" class="error-alert" />
     <div class="tools"><el-input v-model="keyword" placeholder="搜索登录名" clearable @keyup.enter="page = 1; load()" @clear="page = 1; load()" /><el-button @click="page = 1; load()">查询</el-button><el-button @click="load">刷新</el-button></div>
     <el-table v-loading="loading" :data="items" stripe empty-text="暂无H5账号，请先新增登录账号">
@@ -12,7 +12,7 @@
       <el-table-column label="操作" width="190" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="open(row)">编辑 / 重置密码</el-button><el-button link :type="row.enabled ? 'danger' : 'success'" @click="toggle(row)">{{ row.enabled ? '停用' : '启用' }}</el-button></template></el-table-column>
     </el-table>
     <el-pagination v-model:current-page="page" :page-size="12" :total="total" layout="total, prev, pager, next" @current-change="load" />
-    <el-dialog v-model="visible" :title="editing ? '编辑H5登录信息' : '新增H5登录账号'" width="520px" :close-on-click-modal="!saving" :close-on-press-escape="!saving" :show-close="!saving" @closed="form.password = ''">
+    <el-dialog v-model="visible" :title="editing ? '编辑登录信息' : '新增登录账号'" width="520px" :close-on-click-modal="!saving" :close-on-press-escape="!saving" :show-close="!saving" @closed="form.password = ''">
       <el-form label-position="top">
         <el-form-item label="登录名（至少3位）" required><el-input v-model="form.username" maxlength="80" placeholder="字母、数字、_、.、@、-" /></el-form-item>
         <el-form-item :label="editing ? '重置密码（留空不修改）' : '密码（至少6位）'" :required="!editing"><el-input v-model="form.password" type="password" show-password autocomplete="new-password" maxlength="128" /></el-form-item>

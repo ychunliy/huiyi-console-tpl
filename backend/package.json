@@ -6,6 +6,7 @@
     "migrate:departments": "node scripts/migrate-departments.js",
     "setup:staging": "node scripts/setup-staging.js",
     "start:staging": "node --env-file=.env.staging app.js",
+    "start:production": "node --env-file=.env.production app.js",
     "test": "echo \"Error: no test specified\" && exit 1",
     "init-db": "node scripts/init-db.js",
     "seed": "node scripts/seed.js",

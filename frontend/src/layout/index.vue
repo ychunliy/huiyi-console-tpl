@@ -17,8 +17,11 @@
         </el-sub-menu>
         <el-menu-item index="/shop-stats">店铺数据</el-menu-item>
         <el-menu-item index="/logistics">物流管理</el-menu-item>
-        <el-menu-item v-if="canManageMedia" index="/materials">素材管理</el-menu-item>
-        <el-menu-item v-if="canManageMedia" index="/h5-login-info">H5登录信息</el-menu-item>
+        <el-sub-menu v-if="canManageMedia" index="media-management">
+          <template #title>素材管理</template>
+          <el-menu-item index="/materials">素材管理</el-menu-item>
+          <el-menu-item index="/h5-login-info">登录信息</el-menu-item>
+        </el-sub-menu>
         <!-- <el-menu-item index="/inventory">库存管理</el-menu-item> -->
         <el-menu-item v-if="canManageOrg" index="/departments">部门管理</el-menu-item>
       </el-menu>
@@ -85,6 +88,8 @@ const parentMenuMap: Record<string, { name: string; path: string }> = {
   '/products': { name: '产品管理', path: '/products' },
   '/orders': { name: '订单管理', path: '/orders' },
   '/b2b-orders': { name: '订单管理', path: '/orders' },
+  '/materials': { name: '素材管理', path: '/materials' },
+  '/h5-login-info': { name: '素材管理', path: '/materials' },
   '/departments': { name: '部门管理', path: '/departments' }
 }
 

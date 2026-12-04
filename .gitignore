@@ -27,6 +27,8 @@ Thumbs.db
 .env.local
 .env.staging
 !frontend/.env.staging
+backend/.env.production
+deploy/*.zip
 
 # Uploads (保留目录结构，忽略具体文件)
 backend/uploads/*.webp

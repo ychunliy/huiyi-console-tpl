@@ -48,7 +48,7 @@ const routes = [
       },
       {
         path: 'h5-login-info', name: 'H5LoginInfo', component: () => import('../views/h5Accounts/index.vue'),
-        meta: { title: 'H5登录信息', requiresAuth: true }
+        meta: { title: '登录信息', requiresAuth: true }
       },
       {
         path: 'departments',
