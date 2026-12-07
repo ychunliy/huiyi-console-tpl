@@ -116,9 +116,14 @@ function search() { page.value = 1; loadAccounts() }
 async function load() {
   loading.value = true; error.value = ''
   try {
-    const [r, m, d] = await Promise.all([request.get('/api/access/roles'), request.get('/api/access/modules'), request.get('/api/departments')])
-    roles.value = r.data.data; modules.value = m.data.data
-    departments.value = d.data.data?.list || d.data.data || []
+    const results = await Promise.allSettled([request.get('/api/access/roles'), request.get('/api/access/modules'), request.get('/api/departments')])
+    const [r, m, d] = results
+    roles.value = r.status === 'fulfilled' ? r.value.data.data : []
+    modules.value = m.status === 'fulfilled' ? m.value.data.data : []
+    departments.value = d.status === 'fulfilled' ? (d.value.data.data?.list || d.value.data.data || []) : []
+    const labels = ['角色', '模块', '部门']
+    const failures = results.flatMap((result, index) => result.status === 'rejected' ? [labels[index]] : [])
+    if (failures.length) error.value = `${failures.join('、')}加载失败，请联系管理员检查；账号列表仍可查看。`
     await loadAccounts()
   } catch (e) { error.value = message(e) }
   finally { loading.value = false }

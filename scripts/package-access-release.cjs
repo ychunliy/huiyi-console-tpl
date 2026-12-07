@@ -22,7 +22,7 @@ async function main() {
       if (item.isDirectory()) await folder(file); else await add(file);
     }
   }
-  for (const file of [...backendFiles, 'deploy/release-access.cjs']) await add(file);
+  for (const file of [...backendFiles, 'deploy/release-access.cjs', 'deploy/access-update.md']) await add(file);
   await folder('frontend/dist');
   zip.file('release-manifest.json', JSON.stringify({ release: 'erp-access-20261207', createdAt: new Date().toISOString(), backendFiles, files }, null, 2));
   const archive = path.join(root, 'deploy/huiyi-console-production-access-update.zip');

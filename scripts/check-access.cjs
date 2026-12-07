@@ -121,6 +121,11 @@ async function main() {
     await adminPage.locator('.el-dialog').evaluate(element => element.getAnimations().forEach(animation => animation.finish()));
     await adminPage.waitForTimeout(350);
     await adminPage.screenshot({ path: path.join(__dirname, '../test-results/permissions-role.png') });
+    await adminPage.getByRole('dialog').getByRole('button', { name: '取消', exact: true }).click();
+    await adminPage.route('**/api/departments', route => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: '部门查询测试错误' }) }));
+    await adminPage.reload();
+    await adminPage.getByText('部门加载失败，请联系管理员检查；账号列表仍可查看。', { exact: true }).waitFor();
+    await adminPage.locator('.el-table__row').filter({ hasText: 'Material' }).first().waitFor();
     await adminContext.close();
     assert.deepEqual(errors, []);
     console.log('PASS: real local login, API restrictions, immediate revocation, role CRUD, protected super admin, menus, page redirects and permissions editor.');

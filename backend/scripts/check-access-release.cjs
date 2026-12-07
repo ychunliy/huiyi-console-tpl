@@ -12,7 +12,7 @@ async function run() {
   if (mode === 'preflight') {
     for (const name of ['express', 'mysql2', 'jsonwebtoken', 'bcryptjs']) backend(name);
     await db.query('SELECT id, username, role, department_id, status FROM users LIMIT 1');
-    await db.query('SELECT id, name FROM departments LIMIT 1');
+    await db.query('SELECT id, name, parent_id, sort_order, manager_id, description, status, created_at FROM departments LIMIT 1');
     await db.query('SELECT id, name, display_name, description, is_system FROM roles LIMIT 1');
     await db.query('SELECT role_id FROM role_permissions LIMIT 1');
     const [admins] = await db.query("SELECT id FROM users WHERE role='super_admin' AND status=1 LIMIT 1");
@@ -47,6 +47,8 @@ async function run() {
     const admin = jwt.sign({ id: admins[0].id }, JWT_SECRET, { expiresIn: '2m' });
     const material = jwt.sign({ id: materials[0].id }, JWT_SECRET, { expiresIn: '2m' });
     assert.equal((await request('/access/roles', admin)).status, 200);
+    assert.equal((await request('/departments', admin)).status, 200, 'Administrator department list');
+    assert.equal((await request('/access/users', admin)).status, 200, 'Administrator account list');
     assert.deepEqual((await request('/users/me', material)).data.data.modules, ['materials', 'h5_accounts']);
     for (const endpoint of ['/products', '/tasks', '/departments', '/access/users']) {
       assert.equal((await request(endpoint, material)).status, 403, endpoint);
