@@ -18,6 +18,7 @@ test('ERP 登录签发的凭证有效期为 3 天，使用现有认证密钥', a
       if (name === 'bcryptjs') return { compare: async () => true };
       if (name === 'jsonwebtoken') return jwt;
       if (name === '../middleware/auth') return { JWT_SECRET: secret };
+      if (name === '../services/access.service') return { getModules: async () => ['home', 'materials'] };
       throw new Error(`Unexpected import: ${name}`);
     }
   });

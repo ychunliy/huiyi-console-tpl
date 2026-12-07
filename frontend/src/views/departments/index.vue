@@ -253,10 +253,7 @@
         </el-form-item>
         <el-form-item label="角色">
           <el-select v-model="userForm.role" class="full" :disabled="!isSuperAdmin">
-            <el-option v-if="isSuperAdmin" label="超级管理员" value="super_admin" />
-            <el-option v-if="isSuperAdmin" label="管理员" value="admin" />
-            <el-option v-if="isSuperAdmin" label="部门管理员" value="dept_admin" />
-            <el-option label="普通用户" value="user" />
+            <el-option v-for="item in availableRoles" :key="item.name" :label="item.display_name" :value="item.name" />
           </el-select>
         </el-form-item>
         <el-form-item label="状态">
@@ -278,6 +275,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Edit, Delete, Search } from '@element-plus/icons-vue'
+import request from '@/utils/request'
 import {
   getDepartments,
   createDepartment,
@@ -327,6 +325,8 @@ const currentUser = (() => {
 
 const isSuperAdmin = computed(() => currentUser.role === 'super_admin')
 const isDeptAdmin = computed(() => currentUser.role === 'dept_admin')
+const roleOptions = ref<{ name: string; display_name: string }[]>([])
+const availableRoles = computed(() => isSuperAdmin.value ? roleOptions.value : [{ name: 'user', display_name: '普通用户' }])
 
 // ===== 部门 =====
 const departments = ref<Department[]>([])
@@ -597,9 +597,10 @@ const getRoleText = (role: string) => {
     super_admin: '超级管理员',
     admin: '管理员',
     dept_admin: '部门管理员',
+    material_admin: '素材管理员',
     user: '普通用户'
   }
-  return map[role] || '未知'
+  return roleOptions.value.find(item => item.name === role)?.display_name || map[role] || role
 }
 
 const getRoleType = (role: string) => {
@@ -782,6 +783,10 @@ const handleUserDelete = (row: UserRow) => {
 }
 
 onMounted(async () => {
+  try {
+    const { data } = await request.get('/api/roles')
+    roleOptions.value = data.data
+  } catch { ElMessage.error('角色列表加载失败，请刷新重试') }
   await fetchDepartments()
   await Promise.all([fetchUsers(), fetchManagerOptions()])
 })

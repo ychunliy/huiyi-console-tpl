@@ -3,9 +3,24 @@ const express = require('express');
 const http = require('node:http');
 const https = require('node:https');
 const { pipeline } = require('node:stream');
-const { verifyToken, requireGlobalAdmin } = require('../middleware/auth');
+const { verifyToken } = require('../middleware/auth');
+const db = require('../config/db');
 const router = express.Router();
-router.use(verifyToken, requireGlobalAdmin);
+router.use(verifyToken);
+router.use((req, res, next) => {
+  const permission = /^\/h5-accounts(?:\/|$)/.test(req.path) ? 'h5_accounts' : 'materials';
+  if (req.user.role !== 'super_admin' && !req.user.modules.includes(permission))
+    return res.status(403).json({ code: 403, message: '没有此模块的访问权限' });
+  next();
+});
+// Only expose the product fields needed for material model selectors.
+router.get('/product-options', async (req, res, next) => {
+  try {
+    const [rows] = await db.query(`SELECT DISTINCT model, series FROM products
+      WHERE model IS NOT NULL AND model <> '' ORDER BY model`);
+    res.json({ items: rows });
+  } catch (error) { next(error); }
+});
 router.use((req, res) => {
   const key = process.env.MEDIA_SERVICE_KEY;
   const base = process.env.MEDIA_SERVICE_URL || 'http://127.0.0.1:3001';

@@ -7,23 +7,24 @@
         </div>
       </div>
       <el-menu :default-active="$route.path" router>
-        <el-menu-item index="/homeView">首页</el-menu-item>
-        <el-menu-item index="/products">产品管理</el-menu-item>
-        <el-menu-item index="/tasks">任务管理</el-menu-item>
-        <el-sub-menu index="orders">
+        <el-menu-item v-if="hasModule('home')" index="/homeView">首页</el-menu-item>
+        <el-menu-item v-if="hasModule('products')" index="/products">产品管理</el-menu-item>
+        <el-menu-item v-if="hasModule('tasks')" index="/tasks">任务管理</el-menu-item>
+        <el-sub-menu v-if="hasModule('orders') || hasModule('b2b_orders')" index="orders">
           <template #title>订单管理</template>
-          <el-menu-item index="/orders">C端订单</el-menu-item>
-          <el-menu-item index="/b2b-orders">B端订单</el-menu-item>
+          <el-menu-item v-if="hasModule('orders')" index="/orders">C端订单</el-menu-item>
+          <el-menu-item v-if="hasModule('b2b_orders')" index="/b2b-orders">B端订单</el-menu-item>
         </el-sub-menu>
-        <el-menu-item index="/shop-stats">店铺数据</el-menu-item>
-        <el-menu-item index="/logistics">物流管理</el-menu-item>
+        <el-menu-item v-if="hasModule('shop_stats')" index="/shop-stats">店铺数据</el-menu-item>
+        <el-menu-item v-if="hasModule('logistics')" index="/logistics">物流管理</el-menu-item>
         <el-sub-menu v-if="canManageMedia" index="media-management">
           <template #title>素材管理</template>
-          <el-menu-item index="/materials">素材管理</el-menu-item>
-          <el-menu-item index="/h5-login-info">登录信息</el-menu-item>
+          <el-menu-item v-if="hasModule('materials')" index="/materials">素材管理</el-menu-item>
+          <el-menu-item v-if="hasModule('h5_accounts')" index="/h5-login-info">登录信息</el-menu-item>
         </el-sub-menu>
         <!-- <el-menu-item index="/inventory">库存管理</el-menu-item> -->
         <el-menu-item v-if="canManageOrg" index="/departments">部门管理</el-menu-item>
+        <el-menu-item v-if="hasModule('permissions')" index="/permissions">权限管理</el-menu-item>
       </el-menu>
     </div>
 
@@ -62,24 +63,18 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { computed } from 'vue'
+import { accessUser as userInfo, hasModule } from '@/utils/access'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus'
 
 const router = useRouter()
 const route = useRoute()
 
-const userInfo = ref({
-  username: '',
-  email: '',
-  role: '',
-  department_name: ''
-})
-
-const canManageMedia = computed(() => ['super_admin', 'admin'].includes(userInfo.value.role))
+const canManageMedia = computed(() => hasModule('materials') || hasModule('h5_accounts'))
 
 const canManageOrg = computed(() =>
-  ['super_admin', 'dept_admin'].includes(userInfo.value.role)
+  hasModule('departments')
 )
 
 const parentMenuMap: Record<string, { name: string; path: string }> = {
@@ -130,17 +125,6 @@ const breadcrumbList = computed<BreadcrumbItem[]>(() => {
   }
 
   return list
-})
-
-onMounted(() => {
-  const stored = localStorage.getItem('userInfo')
-  if (stored) {
-    try {
-      userInfo.value = JSON.parse(stored)
-    } catch {
-      userInfo.value = { username: '', email: '', role: '', department_name: '' }
-    }
-  }
 })
 
 const handleDropdownCommand = (command: string) => {

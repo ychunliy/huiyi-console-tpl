@@ -56,6 +56,7 @@ exports.login = async (req, res) => {
     const token = generateToken(user);
 
     await db.query('UPDATE users SET last_login = NOW() WHERE id = ?', [user.id]);
+    const modules = await require('../services/access.service').getModules(user.role);
 
     res.status(200).json({
       code: 200,
@@ -68,6 +69,7 @@ exports.login = async (req, res) => {
           email: user.email,
           real_name: user.real_name,
           role: user.role,
+          modules,
           department_id: user.department_id,
           department_name: user.department_name || null
         }
@@ -88,7 +90,7 @@ exports.getCurrentUser = async (req, res) => {
     if (rows.length === 0) {
       return res.status(404).json({ code: 404, message: '用户不存在' });
     }
-    res.status(200).json({ code: 200, message: '获取成功', data: rows[0] });
+    res.status(200).json({ code: 200, message: '获取成功', data: { ...rows[0], modules: req.user.modules } });
   } catch (error) {
     console.error('获取当前用户失败：', error);
     res.status(500).json({ code: 500, message: '服务器内部错误', error: error.message });
@@ -367,6 +369,12 @@ exports.updateUser = async (req, res) => {
     }
 
     const targetUser = existing[0];
+    if (targetUser.role === 'super_admin' &&
+        (Number(req.user.id) !== Number(id) ||
+         (role !== undefined && role !== 'super_admin') ||
+         (status !== undefined && status !== 1))) {
+      return res.status(403).json({ code: 403, message: '不能修改其他超级管理员，或取消超级管理员自身的权限' });
+    }
 
     // 部门管理员只能管理本部门的普通员工，且不能调整部门与角色
     if (isDeptAdmin(req.user)) {

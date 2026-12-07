@@ -4,6 +4,7 @@ const db = require('../config/db');
 const JWT_SECRET = process.env.JWT_SECRET || 'huiyi_console_secret_key_2024';
 
 exports.verifyToken = async (req, res, next) => {
+  if (req.authVerified) return next();
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return res.status(401).json({ code: 401, message: '未提供认证令牌' });
@@ -17,17 +18,17 @@ exports.verifyToken = async (req, res, next) => {
     return res.status(401).json({ code: 401, message: '认证令牌无效或已过期' });
   }
 
-  req.user = decoded;
-
-  // 旧 token 不含 department_id，这里补查一次，供数据范围判断使用
-  if (req.user.department_id === undefined) {
-    try {
-      const [rows] = await db.query('SELECT department_id FROM users WHERE id = ?', [decoded.id]);
-      req.user.department_id = rows.length > 0 ? rows[0].department_id : null;
-    } catch (error) {
-      console.error('加载用户部门失败：', error);
-      return res.status(500).json({ code: 500, message: '服务器内部错误' });
+  try {
+    const [rows] = await db.query('SELECT id, username, role, department_id, status FROM users WHERE id = ?', [decoded.id]);
+    if (!rows.length || rows[0].status !== 1) {
+      return res.status(401).json({ code: 401, message: '认证令牌无效或已过期' });
     }
+    const modules = await require('../services/access.service').getModules(rows[0].role);
+    req.user = { ...rows[0], modules };
+    req.authVerified = true;
+  } catch (error) {
+    console.error('加载用户权限失败：', error);
+    return res.status(500).json({ code: 500, message: '服务器内部错误' });
   }
 
   next();

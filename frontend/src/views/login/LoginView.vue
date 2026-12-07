@@ -109,6 +109,7 @@ const handleLogin = async () => {
         username: user.username,
         real_name: user.real_name || '',
         role: user.role,
+        modules: user.modules || [],
         department_id: user.department_id ?? null,
         department_name: user.department_name || ''
       }

@@ -31,6 +31,8 @@ app.use((req, res, next) => {
 
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use('/api', require('./middleware/module-access'));
+app.use('/api/access', require('./routes/access.routes'));
 
 const logOperation = (req, action) => {
   const user = req.user ? `${req.user.username}(${req.user.id})` : '未认证';
@@ -88,7 +90,7 @@ app.use('/api/orders', orderRoutes);
 const b2bOrderRoutes = require('./routes/b2b-orders.routes');
 app.use('/api/b2b-orders', b2bOrderRoutes);
 
-// 素材与 H5 账号管理：沿用 ERP JWT 和全局管理员权限
+// 素材与 H5 账号管理：沿用 ERP JWT 和角色模块权限
 app.use('/api/media-admin', require('./routes/media-admin.routes'));
 
 // 健康检查

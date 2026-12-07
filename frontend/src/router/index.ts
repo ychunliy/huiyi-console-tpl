@@ -1,12 +1,22 @@
 // src/router/index.ts
 import { createRouter, createWebHistory } from 'vue-router'
 import Layout from '@/layout/index.vue'
+import { hasModule, landingPath, refreshAccess, modulePaths } from '@/utils/access'
 
 const routes = [
   {
     path: '/',
     component: Layout,
     children: [
+      {
+        path: 'permissions', name: 'Permissions', component: () => import('../views/permissions/index.vue'),
+        meta: { title: '权限管理', requiresAuth: true }
+      },
+      {
+        path: 'no-access', name: 'NoAccess',
+        component: () => import('../views/permissions/NoAccess.vue'),
+        meta: { title: '等待授权', requiresAuth: true }
+      },
       // 访问 / 时，重定向到 /homeView
       {
         path: '',
@@ -128,7 +138,7 @@ const router = createRouter({
 const SITE_NAME = '广州集客电子业务管理平台'
 
 // 全局守卫
-router.beforeEach((to, _from, next) => {
+router.beforeEach(async (to, _from, next) => {
   const pageTitle = to.meta?.title as string
   document.title = pageTitle ? `${pageTitle} - ${SITE_NAME}` : SITE_NAME
 
@@ -141,47 +151,16 @@ router.beforeEach((to, _from, next) => {
     return
   }
 
-  // 读取当前登录用户角色，用于模块访问控制
-  let currentUser: { role?: string } | null = null
-  try {
-    const raw = localStorage.getItem('userInfo')
-    currentUser = raw ? JSON.parse(raw) : null
-  } catch {
-    currentUser = null
-  }
-  const currentRole = currentUser?.role
-
-  // 素材与 H5 账号管理仅限超级管理员和管理员
-  if (['/materials', '/h5-login-info'].includes(to.path) && !['super_admin', 'admin'].includes(currentRole || '')) {
-    next('/homeView')
-    return
-  }
-
-  // 部门管理：超级管理员 + 部门管理员（部门管理员仅能看本部门及其下级）
-  if (to.path.startsWith('/departments')) {
-    if (!currentUser || !['super_admin', 'dept_admin'].includes(currentRole || '')) {
-      next('/homeView')
-      return
-    }
-  }
-
-  // 新增/编辑产品仅超管和管理员可访问
-  if (to.path === '/creatProduct') {
-    try {
-      const raw = localStorage.getItem('userInfo')
-      const userInfo = raw ? JSON.parse(raw) : null
-      if (!userInfo || userInfo.role === 'user') {
-        next('/products')
-        return
-      }
-    } catch {
-      next('/products')
-      return
-    }
+  if (isAuthenticated) {
+    try { await refreshAccess() }
+    catch { next(false); return }
+    const module = Object.entries(modulePaths).find(([, path]) => to.path === path || to.path.startsWith(path + '/'))?.[0]
+      || (['/creatProduct', '/viewProduct', '/inventory'].includes(to.path) ? 'products' : undefined)
+    if (module && !hasModule(module)) { next(landingPath()); return }
   }
 
   if (to.path === '/login' && isAuthenticated) {
-    next('/')
+    next(landingPath())
   } else {
     next()
   }

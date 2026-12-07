@@ -523,7 +523,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, reactive } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
-import request from "@/utils/request";
 import { assetDisplayName, originalAssetStem } from "@/utils/asset-names";
 import {
   mediaRequest,
@@ -693,20 +692,9 @@ async function loadProductOptions() {
   productOptions.value = [];
   try {
     const rows: Product[] = [];
-    for (const name of selected.length ? selected : [""]) {
-      let nextPage = 1,
-        remaining = 0;
-      do {
-        const { data } = await request.get("/api/products", {
-          params: { series: name, page: nextPage++, pageSize: 50 },
-        });
-        if (id !== optionsLoadId) return;
-        const result = data.data as { list: Product[]; total: number };
-        if (!result.list.length) break;
-        rows.push(...result.list);
-        remaining = Number(result.total) - (nextPage - 1) * 50;
-      } while (remaining > 0);
-    }
+      const { data } = await mediaRequest.get(`${mediaEndpoint}/product-options`);
+      if (id !== optionsLoadId) return;
+      rows.push(...data.items.filter((p: Product) => !selected.length || selected.includes(p.series)));
     if (id === optionsLoadId) productOptions.value = rows;
   } catch {
     if (id === optionsLoadId)
