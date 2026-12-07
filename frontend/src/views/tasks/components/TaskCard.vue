@@ -9,7 +9,7 @@
         effect="plain"
         class="priority-tag"
       >
-        {{ priorityLabel }}
+        {{ $t(priorityLabel) }}
       </el-tag>
     </div>
 
@@ -17,7 +17,7 @@
 
     <div v-if="task.subtask_count && task.subtask_count > 0" class="task-subtask-info">
       <el-icon><List /></el-icon>
-      <span>{{ task.subtask_done || 0 }}/{{ task.subtask_count }} 子任务</span>
+      <span>{{ task.subtask_done || 0 }}/{{ task.subtask_count }} {{ $t("子任务") }}</span>
     </div>
 
     <div v-if="task.description" class="task-desc">{{ stripHtml(task.description).slice(0, 80) }}</div>
@@ -28,7 +28,7 @@
           <el-avatar :size="20" class="assignee-avatar">{{ task.assignee_name.charAt(0) }}</el-avatar>
           <span class="assignee-name">{{ task.assignee_name }}</span>
         </span>
-        <span v-else class="assignee empty">未指派</span>
+        <span v-else class="assignee empty">{{ $t("未指派") }}</span>
 
         <span v-if="task.due_date" class="due-date" :class="{ overdue: isOverdue(task.due_date) }">
           <el-icon><Calendar /></el-icon>
@@ -40,6 +40,8 @@
 </template>
 
 <script setup lang="ts">
+
+
 import { computed } from 'vue'
 import { List, Calendar } from '@element-plus/icons-vue'
 import type { Task } from '../../../api/task'

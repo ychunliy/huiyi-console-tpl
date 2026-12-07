@@ -1,11 +1,13 @@
 <template>
   <div id="app">
-    <router-view />
+    <el-config-provider :locale="elementLocale">
+      <router-view />
+    </el-config-provider>
   </div>
 </template>
 
 <script setup lang="ts">
-// 这里可以写你的逻辑代码
+import { elementLocale } from './i18n'
 </script>
 
 <style lang="scss">

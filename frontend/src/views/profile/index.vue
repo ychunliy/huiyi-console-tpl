@@ -2,38 +2,40 @@
   <div class="profile-container" v-loading="loading">
 
     <el-form ref="formRef" :model="formData" :rules="formRules" label-width="100px" class="profile-form">
-      <el-form-item label="用户名" prop="username">
-        <el-input v-model="formData.username" placeholder="请输入用户名" />
+      <el-form-item :label='$t("用户名")' prop="username">
+        <el-input v-model="formData.username" :placeholder='$t("请输入用户名")' />
       </el-form-item>
 
-      <el-form-item label="新密码" prop="password">
-        <el-input v-model="formData.password" type="password" placeholder="留空则不修改密码" show-password />
+      <el-form-item :label='$t("新密码")' prop="password">
+        <el-input v-model="formData.password" type="password" :placeholder='$t("留空则不修改密码")' show-password />
       </el-form-item>
 
-      <el-form-item label="确认密码" prop="confirmPassword">
-        <el-input v-model="formData.confirmPassword" type="password" placeholder="请再次输入新密码" show-password />
+      <el-form-item :label='$t("确认密码")' prop="confirmPassword">
+        <el-input v-model="formData.confirmPassword" type="password" :placeholder='$t("请再次输入新密码")' show-password />
       </el-form-item>
 
-      <el-form-item label="邮箱" prop="email">
-        <el-input v-model="formData.email" placeholder="请输入邮箱" />
+      <el-form-item :label='$t("邮箱")' prop="email">
+        <el-input v-model="formData.email" :placeholder='$t("请输入邮箱")' />
       </el-form-item>
 
-      <el-form-item label="手机号" prop="phone">
-        <el-input v-model="formData.phone" placeholder="请输入手机号" />
+      <el-form-item :label='$t("手机号")' prop="phone">
+        <el-input v-model="formData.phone" :placeholder='$t("请输入手机号")' />
       </el-form-item>
 
-      <el-form-item label="真实姓名" prop="real_name">
-        <el-input v-model="formData.real_name" placeholder="请输入真实姓名" />
+      <el-form-item :label='$t("真实姓名")' prop="real_name">
+        <el-input v-model="formData.real_name" :placeholder='$t("请输入真实姓名")' />
       </el-form-item>
 
       <el-form-item>
-        <el-button type="primary" @click="handleSubmit" :loading="isSubmitting">保存修改</el-button>
+        <el-button type="primary" @click="handleSubmit" :loading="isSubmitting">{{ $t("保存修改") }}</el-button>
       </el-form-item>
     </el-form>
   </div>
 </template>
 
 <script setup lang="ts">
+import { t } from '@/i18n';
+
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { getCurrentUser, updateProfile } from '@/api/user'
@@ -63,11 +65,11 @@ const validateConfirmPassword = (_rule: any, value: string, callback: any) => {
 
 const formRules: FormRules = {
   username: [
-    { required: true, message: '请输入用户名', trigger: 'blur' },
-    { min: 3, max: 20, message: '用户名长度在 3 到 20 个字符', trigger: 'blur' }
+    { required: true, get message() { return t("请输入用户名") }, trigger: 'blur' },
+    { min: 3, max: 20, get message() { return t("用户名长度在 3 到 20 个字符") }, trigger: 'blur' }
   ],
   email: [
-    { type: 'email', message: '请输入正确的邮箱格式', trigger: 'blur' }
+    { type: 'email', get message() { return t("请输入正确的邮箱格式") }, trigger: 'blur' }
   ],
   confirmPassword: [
     { validator: validateConfirmPassword, trigger: 'blur' }
@@ -88,7 +90,7 @@ const fetchProfile = async () => {
       formData.confirmPassword = ''
     }
   } catch {
-    ElMessage.error('获取用户信息失败')
+    ElMessage.error(t("获取用户信息失败"))
   } finally {
     loading.value = false
   }
@@ -117,7 +119,7 @@ const handleSubmit = async () => {
 
     const res = await updateProfile(payload)
     if (res.data.code === 200) {
-      ElMessage.success('个人资料更新成功')
+      ElMessage.success(t("个人资料更新成功"))
       formData.password = ''
       formData.confirmPassword = ''
 
@@ -128,10 +130,10 @@ const handleSubmit = async () => {
         localStorage.setItem('userInfo', JSON.stringify(info))
       }
     } else {
-      ElMessage.error(res.data?.message || '更新失败')
+      ElMessage.error(res.data?.message || t("更新失败"))
     }
   } catch (error: any) {
-    ElMessage.error(error?.response?.data?.message || '更新失败')
+    ElMessage.error(error?.response?.data?.message || t("更新失败"))
   } finally {
     isSubmitting.value = false
   }

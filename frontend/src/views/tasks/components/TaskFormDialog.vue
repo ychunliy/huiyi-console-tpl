@@ -1,18 +1,18 @@
 <template>
   <el-dialog
     v-model="visible"
-    :title="isEdit ? '编辑任务' : '新建任务'"
+    :title="isEdit ? $t('编辑任务') : $t('新建任务')"
     width="640px"
     :close-on-click-modal="false"
     @close="handleClose"
   >
     <el-form ref="formRef" :model="form" :rules="rules" label-width="100px" label-position="right">
-      <el-form-item label="任务标题" prop="title">
-        <el-input v-model="form.title" placeholder="一句话说清楚要做什么" maxlength="200" show-word-limit />
+      <el-form-item :label='$t("任务标题")' prop="title">
+        <el-input v-model="form.title" :placeholder='$t("一句话说清楚要做什么")' maxlength="200" show-word-limit />
       </el-form-item>
 
-      <el-form-item label="所属分类" prop="category_id">
-        <el-select v-model="form.category_id" placeholder="选择分类" style="width: 100%" :disabled="isEdit">
+      <el-form-item :label='$t("所属分类")' prop="category_id">
+        <el-select v-model="form.category_id" :placeholder='$t("选择分类")' style="width: 100%" :disabled="isEdit">
           <el-option
             v-for="cat in categories"
             :key="cat.id"
@@ -25,10 +25,10 @@
         </el-select>
       </el-form-item>
 
-      <el-form-item label="父任务" v-if="!isEdit">
+      <el-form-item :label='$t("父任务")' v-if="!isEdit">
         <el-select
           v-model="form.parent_task_id"
-          placeholder="留空表示独立任务"
+          :placeholder='$t("留空表示独立任务")'
           style="width: 100%"
           clearable
           filterable
@@ -45,46 +45,48 @@
         </el-select>
       </el-form-item>
 
-      <el-form-item label="任务描述">
-        <el-input v-model="form.description" type="textarea" :rows="4" placeholder="详细说明（可选）" />
+      <el-form-item :label='$t("任务描述")'>
+        <el-input v-model="form.description" type="textarea" :rows="4" :placeholder='$t("详细说明（可选）")' />
       </el-form-item>
 
-      <el-form-item label="负责人">
-        <el-select v-model="form.assignee_id" placeholder="选择负责人" style="width: 100%" clearable filterable>
+      <el-form-item :label='$t("负责人")'>
+        <el-select v-model="form.assignee_id" :placeholder='$t("选择负责人")' style="width: 100%" clearable filterable>
           <el-option v-for="u in users" :key="u.id" :value="u.id" :label="u.real_name || u.username" />
         </el-select>
       </el-form-item>
 
-      <el-form-item label="协作人">
-        <el-select v-model="form.collaborator_ids" multiple placeholder="可选择多个协作者" style="width: 100%" filterable>
+      <el-form-item :label='$t("协作人")'>
+        <el-select v-model="form.collaborator_ids" multiple :placeholder='$t("可选择多个协作者")' style="width: 100%" filterable>
           <el-option v-for="u in users" :key="u.id" :value="u.id" :label="u.real_name || u.username" />
         </el-select>
       </el-form-item>
 
-      <el-form-item label="优先级" prop="priority">
+      <el-form-item :label='$t("优先级")' prop="priority">
         <el-radio-group v-model="form.priority" class="priority-group">
-          <el-radio-button value="low">低</el-radio-button>
-          <el-radio-button value="medium">中</el-radio-button>
-          <el-radio-button value="high">高</el-radio-button>
-          <el-radio-button value="urgent">紧急</el-radio-button>
+          <el-radio-button value="low">{{ $t("低") }}</el-radio-button>
+          <el-radio-button value="medium">{{ $t("中") }}</el-radio-button>
+          <el-radio-button value="high">{{ $t("高") }}</el-radio-button>
+          <el-radio-button value="urgent">{{ $t("紧急") }}</el-radio-button>
         </el-radio-group>
       </el-form-item>
 
-      <el-form-item label="截止日期">
-        <el-date-picker v-model="form.due_date" type="date" placeholder="选择日期" value-format="YYYY-MM-DD" style="width: 100%" />
+      <el-form-item :label='$t("截止日期")'>
+        <el-date-picker v-model="form.due_date" type="date" :placeholder='$t("选择日期")' value-format="YYYY-MM-DD" style="width: 100%" />
       </el-form-item>
     </el-form>
 
     <template #footer>
-      <el-button @click="handleClose">取消</el-button>
+      <el-button @click="handleClose">{{ $t("取消") }}</el-button>
       <el-button type="primary" :loading="submitting" @click="handleSubmit">
-        {{ isEdit ? '保存' : '创建' }}
+        {{ isEdit ? $t("保存") : $t("创建") }}
       </el-button>
     </template>
   </el-dialog>
 </template>
 
 <script setup lang="ts">
+import { t } from '@/i18n';
+
 import { ref, watch, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
@@ -129,8 +131,8 @@ const form = ref({
 })
 
 const rules: FormRules = {
-  title: [{ required: true, message: '请输入任务标题', trigger: 'blur' }],
-  category_id: [{ required: true, message: '请选择分类', trigger: 'change' }]
+  title: [{ required: true, get message() { return t("请输入任务标题") }, trigger: 'blur' }],
+  category_id: [{ required: true, get message() { return t("请选择分类") }, trigger: 'change' }]
 }
 
 watch(() => props.task, (t) => {
@@ -206,7 +208,7 @@ async function handleSubmit() {
         due_date: form.value.due_date || null
       }
       await updateTask(props.task.id, updateData)
-      ElMessage.success('任务已更新')
+      ElMessage.success(t("任务已更新"))
     } else {
       const createData: CreateTaskParams = {
         title: form.value.title,
@@ -219,12 +221,12 @@ async function handleSubmit() {
         collaborator_ids: form.value.collaborator_ids
       }
       await createTask(createData)
-      ElMessage.success('任务已创建')
+      ElMessage.success(t("任务已创建"))
     }
     emit('success')
     handleClose()
   } catch (err: any) {
-    ElMessage.error(err?.response?.data?.message || '操作失败')
+    ElMessage.error(err?.response?.data?.message || t("操作失败"))
   } finally {
     submitting.value = false
   }

@@ -3,28 +3,28 @@
     <div class="sidebar">
       <div class="sidebar-header">
         <div class="header-logo">
-          <img src="../assets/huiyi-logo.webp" alt="广州集客电子科技有限公司 logo" />
+          <img src="../assets/huiyi-logo.webp" :alt='$t("广州集客电子科技有限公司 logo")' />
         </div>
       </div>
       <el-menu :default-active="$route.path" router>
-        <el-menu-item v-if="hasModule('home')" index="/homeView">首页</el-menu-item>
-        <el-menu-item v-if="hasModule('products')" index="/products">产品管理</el-menu-item>
-        <el-menu-item v-if="hasModule('tasks')" index="/tasks">任务管理</el-menu-item>
+        <el-menu-item v-if="hasModule('home')" index="/homeView">{{ $t("首页") }}</el-menu-item>
+        <el-menu-item v-if="hasModule('products')" index="/products">{{ $t("产品管理") }}</el-menu-item>
+        <el-menu-item v-if="hasModule('tasks')" index="/tasks">{{ $t("任务管理") }}</el-menu-item>
         <el-sub-menu v-if="hasModule('orders') || hasModule('b2b_orders')" index="orders">
-          <template #title>订单管理</template>
-          <el-menu-item v-if="hasModule('orders')" index="/orders">C端订单</el-menu-item>
-          <el-menu-item v-if="hasModule('b2b_orders')" index="/b2b-orders">B端订单</el-menu-item>
+          <template #title>{{ $t("订单管理") }}</template>
+          <el-menu-item v-if="hasModule('orders')" index="/orders">{{ $t("C端订单") }}</el-menu-item>
+          <el-menu-item v-if="hasModule('b2b_orders')" index="/b2b-orders">{{ $t("B端订单") }}</el-menu-item>
         </el-sub-menu>
-        <el-menu-item v-if="hasModule('shop_stats')" index="/shop-stats">店铺数据</el-menu-item>
-        <el-menu-item v-if="hasModule('logistics')" index="/logistics">物流管理</el-menu-item>
+        <el-menu-item v-if="hasModule('shop_stats')" index="/shop-stats">{{ $t("店铺数据") }}</el-menu-item>
+        <el-menu-item v-if="hasModule('logistics')" index="/logistics">{{ $t("物流管理") }}</el-menu-item>
         <el-sub-menu v-if="canManageMedia" index="media-management">
-          <template #title>素材管理</template>
-          <el-menu-item v-if="hasModule('materials')" index="/materials">素材管理</el-menu-item>
-          <el-menu-item v-if="hasModule('h5_accounts')" index="/h5-login-info">登录信息</el-menu-item>
+          <template #title>{{ $t("素材管理") }}</template>
+          <el-menu-item v-if="hasModule('materials')" index="/materials">{{ $t("素材管理") }}</el-menu-item>
+          <el-menu-item v-if="hasModule('h5_accounts')" index="/h5-login-info">{{ $t("登录信息") }}</el-menu-item>
         </el-sub-menu>
         <!-- <el-menu-item index="/inventory">库存管理</el-menu-item> -->
-        <el-menu-item v-if="canManageOrg" index="/departments">部门管理</el-menu-item>
-        <el-menu-item v-if="hasModule('permissions')" index="/permissions">权限管理</el-menu-item>
+        <el-menu-item v-if="canManageOrg" index="/departments">{{ $t("部门管理") }}</el-menu-item>
+        <el-menu-item v-if="hasModule('permissions')" index="/permissions">{{ $t("权限管理") }}</el-menu-item>
       </el-menu>
     </div>
 
@@ -35,12 +35,12 @@
             <el-avatar :size="32" class="user-avatar">
               {{ userInfo.username ? userInfo.username.charAt(0).toUpperCase() : 'U' }}
             </el-avatar>
-            <span class="user-name">{{ userInfo.username || '未登录' }}</span>
+            <span class="user-name">{{ userInfo.username || $t("未登录") }}</span>
           </div>
           <template #dropdown>
             <el-dropdown-menu>
-              <el-dropdown-item command="profile">个人中心</el-dropdown-item>
-              <el-dropdown-item command="logout">退出登录</el-dropdown-item>
+              <el-dropdown-item command="profile">{{ $t("个人中心") }}</el-dropdown-item>
+              <el-dropdown-item command="logout">{{ $t("退出登录") }}</el-dropdown-item>
             </el-dropdown-menu>
           </template>
         </el-dropdown>
@@ -49,7 +49,7 @@
       <div class="breadcrumb-nav">
         <template v-for="(item, index) in breadcrumbList" :key="index">
           <span class="breadcrumb-item" :class="{ 'is-link': item.path && index < breadcrumbList.length - 1 }" @click="item.path ? router.push(item.path) : undefined">
-            {{ item.label }}
+            {{ $t(item.label) }}
           </span>
           <span v-if="index < breadcrumbList.length - 1" class="breadcrumb-sep">/</span>
         </template>
@@ -63,6 +63,8 @@
 </template>
 
 <script setup lang="ts">
+import { t } from '@/i18n';
+
 import { computed } from 'vue'
 import { accessUser as userInfo, hasModule } from '@/utils/access'
 import { useRouter, useRoute } from 'vue-router'
@@ -132,18 +134,18 @@ const handleDropdownCommand = (command: string) => {
     router.push('/profile')
   } else if (command === 'logout') {
     ElMessageBox.confirm(
-      '确定要退出登录吗？',
-      '退出确认',
+      t("确定要退出登录吗？"),
+      t("退出确认"),
       {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
+        confirmButtonText: t("确定"),
+        cancelButtonText: t("取消"),
         type: 'info',
       }
     ).then(() => {
       localStorage.removeItem('token')
       localStorage.removeItem('userInfo')
       router.push('/login')
-      ElMessage.success('已退出登录')
+      ElMessage.success(t("已退出登录"))
     }).catch(() => {})
   }
 }
@@ -309,6 +311,7 @@ const handleDropdownCommand = (command: string) => {
 }
 
 .top-nav {
+  gap: 16px;
   height: 72px;
   padding: 0 28px;
   background: rgba(255, 255, 255, 0.72);

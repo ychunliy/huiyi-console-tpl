@@ -1,3 +1,4 @@
+import { t } from '@/i18n'
 import axios, { type AxiosError, type AxiosRequestConfig } from 'axios'
 import { handleUnauthorized, isLoginRequest } from './session'
 
@@ -41,7 +42,10 @@ request.interceptors.request.use(
 )
 
 request.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (typeof response.data?.message === 'string') response.data.message = t(response.data.message)
+    return response
+  },
   async (error: AxiosError) => {
     const config = error.config as AxiosRequestConfig & { _retryCount?: number }
 
@@ -58,6 +62,8 @@ request.interceptors.response.use(
       return request(config)
     }
 
+    const payload = error.response?.data as { message?: string } | undefined
+    if (payload?.message) payload.message = t(payload.message)
     await handleUnauthorized(error)
 
     return Promise.reject(error)

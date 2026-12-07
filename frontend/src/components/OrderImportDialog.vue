@@ -1,18 +1,18 @@
 <template>
   <el-dialog
     :model-value="modelValue"
-    :title="type === 'cend' ? '导入 C 端订单' : '导入 B 端订单'"
+    :title="type === 'cend' ? $t('导入 C 端订单') : $t('导入 B 端订单')"
     width="560px"
     @update:model-value="close"
     @closed="reset"
   >
     <div class="import-body">
       <div class="field">
-        <span class="field-label">导入范围</span>
+        <span class="field-label">{{ $t("导入范围") }}</span>
         <el-radio-group v-model="range">
-          <el-radio-button value="today">当天</el-radio-button>
-          <el-radio-button value="month">当月</el-radio-button>
-          <el-radio-button value="all">全部</el-radio-button>
+          <el-radio-button value="today">{{ $t("当天") }}</el-radio-button>
+          <el-radio-button value="month">{{ $t("当月") }}</el-radio-button>
+          <el-radio-button value="all">{{ $t("全部") }}</el-radio-button>
         </el-radio-group>
       </div>
       <p class="hint">{{ hintText }}</p>
@@ -27,65 +27,66 @@
         :on-exceed="handleExceed"
       >
         <div class="upload-inner">
-          <div class="upload-title">点击或拖拽文件到此处</div>
-          <div class="upload-sub">支持一次选择多个文件，自动识别平台</div>
+          <div class="upload-title">{{ $t("点击或拖拽文件到此处") }}</div>
+          <div class="upload-sub">{{ $t("支持一次选择多个文件，自动识别平台") }}</div>
         </div>
       </el-upload>
 
       <div v-if="result" class="result">
         <div class="result-title">
-          <span>导入完成</span>
-          <span class="result-ref">范围基准日：{{ result.refDate || '-' }}</span>
+          <span>{{ $t("导入完成") }}</span>
+          <span class="result-ref">{{ $t("范围基准日：") }}{{ result.refDate || '-' }}</span>
         </div>
         <div class="result-main">
           <template v-if="type === 'cend'">
-            本次成功处理 <b>{{ result.total }}</b> 笔订单
+            {{ $t("本次成功处理") }} <b>{{ result.total }}</b> {{ $t("笔订单") }}
           </template>
           <template v-else>
-            本次导入 <b>{{ result.orders }}</b> 单 / <b>{{ result.items }}</b> 行明细 / 金额
+            {{ $t("本次导入") }} <b>{{ result.orders }}</b> {{ $t("单 /") }} <b>{{ result.items }}</b> {{ $t("行明细 / 金额") }}
             <b>¥{{ formatAmount(result.amount) }}</b>
           </template>
         </div>
         <div v-if="type === 'cend' && result.inserted !== undefined" class="result-sub">
-          新增 {{ result.inserted }} 单，更新 {{ result.updated }} 单，无变化 {{ result.unchanged }} 单，
-          冲突或重复跳过 {{ result.skipped }} 单，异常 {{ result.failed }} 项
-          <span v-if="result.financialFilled">；写入或更新金额 {{ result.financialFilled }} 单</span>
+          {{ $t("新增") }} {{ result.inserted }} {{ $t("单，更新") }} {{ result.updated }} {{ $t("单，无变化") }} {{ result.unchanged }} {{ $t("单， 冲突或重复跳过") }} {{ result.skipped }} {{ $t("单，异常") }} {{ result.failed }} {{ $t("项") }}
+          <span v-if="result.financialFilled">{{ $t("；写入或更新金额") }} {{ result.financialFilled }} {{ $t("单") }}</span>
         </div>
         <div v-for="warning in result.warnings || []" :key="warning" class="result-sub">{{ warning }}</div>
         <div v-if="result.issues?.length" class="file-list">
           <div v-for="(issue, index) in result.issues" :key="index" class="result-sub">
-            {{ issue.orderNo ? `订单 ${issue.orderNo}` : issue.row ? `文件第 ${issue.row} 行` : '' }}：{{ issue.reason }}
+            {{ issue.orderNo ? $t("订单 {p0}", {p0: issue.orderNo}) : issue.row ? $t("文件第 {p0} 行", {p0: issue.row}) : '' }}：{{ issue.reason }}
           </div>
         </div>
         <div v-if="type === 'cend' && platformList.length" class="platform-list">
           <span v-for="p in platformList" :key="p.key" class="platform-item">
-            {{ PLATFORM_LABELS[p.key] || p.key }} {{ p.value }} 笔
+            {{ $t(PLATFORM_LABELS[p.key] || p.key ) }} {{ p.value }} {{ $t("笔") }}
           </span>
         </div>
-        <div v-if="result.skippedByRange" class="result-sub">范围外跳过 {{ result.skippedByRange }} 笔</div>
-        <div v-if="result.skippedNoDate" class="result-sub">缺少订单日期跳过 {{ result.skippedNoDate }} 笔</div>
+        <div v-if="result.skippedByRange" class="result-sub">{{ $t("范围外跳过") }} {{ result.skippedByRange }} {{ $t("笔") }}</div>
+        <div v-if="result.skippedNoDate" class="result-sub">{{ $t("缺少订单日期跳过") }} {{ result.skippedNoDate }} {{ $t("笔") }}</div>
         <div v-if="type !== 'cend' && result.files?.some((f: any) => f.skipped)" class="result-sub">
-          范围外跳过 {{ result.files.reduce((s: number, f: any) => s + (f.skipped || 0), 0) }} 单
+          {{ $t("范围外跳过") }} {{ result.files.reduce((s: number, f: any) => s + (f.skipped || 0), 0) }} {{ $t("单") }}
         </div>
 
         <div class="file-list">
           <div v-for="f in result.files" :key="f.name" class="file-row">
             <span class="file-name" :title="f.name">{{ f.name }}</span>
             <span v-if="f.error" class="file-error">{{ f.error }}</span>
-            <span v-else class="file-ok">{{ f.duplicateFile ? '重复文件，已跳过' : `识别 ${f.count} 单` }}</span>
+            <span v-else class="file-ok">{{ f.duplicateFile ? $t("重复文件，已跳过") : $t("识别 {p0} 单", {p0: f.count}) }}</span>
           </div>
         </div>
       </div>
     </div>
 
     <template #footer>
-      <el-button @click="close">{{ result ? '关闭' : '取消' }}</el-button>
-      <el-button v-if="!result" type="primary" :loading="submitting" @click="handleSubmit">开始导入</el-button>
+      <el-button @click="close">{{ result ? $t("关闭") : $t("取消") }}</el-button>
+      <el-button v-if="!result" type="primary" :loading="submitting" @click="handleSubmit">{{ $t("开始导入") }}</el-button>
     </template>
   </el-dialog>
 </template>
 
 <script lang="ts" setup>
+import { t, locale } from '@/i18n';
+
 import { computed, ref } from 'vue'
 import { ElMessage, type UploadUserFile } from 'element-plus'
 import { importOrders, PLATFORM_LABELS } from '@/api/order'
@@ -120,7 +121,7 @@ const platformList = computed(() => {
 const formatAmount = (v: unknown) => {
   const n = Number(v)
   if (!Number.isFinite(n)) return '0.00'
-  return n.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  return n.toLocaleString(locale.value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
 const close = () => emit('update:modelValue', false)
@@ -133,12 +134,12 @@ const reset = () => {
 }
 
 const handleExceed = () => {
-  ElMessage.warning('一次最多上传 20 个文件')
+  ElMessage.warning(t("一次最多上传 20 个文件"))
 }
 
 const handleSubmit = async () => {
   if (!fileList.value.length) {
-    ElMessage.warning('请先选择要导入的文件')
+    ElMessage.warning(t("请先选择要导入的文件"))
     return
   }
   const formData = new FormData()
@@ -152,14 +153,14 @@ const handleSubmit = async () => {
     const { data: res } = props.type === 'cend' ? await importOrders(formData) : await importB2bOrders(formData)
     if (res.code === 200) {
       result.value = res.data
-      if (res.data.failed || res.data.skipped || res.data.issues?.length) ElMessage.warning(res.message || '请查看导入结果');
-      else ElMessage.success(res.message || '导入完成')
+      if (res.data.failed || res.data.skipped || res.data.issues?.length) ElMessage.warning(res.message || t("请查看导入结果"));
+      else ElMessage.success(res.message || t("导入完成"))
       emit('success')
     } else {
-      ElMessage.error(res.message || '导入失败')
+      ElMessage.error(res.message || t("导入失败"))
     }
   } catch (error: any) {
-    ElMessage.error(error?.response?.data?.message || '导入失败，请稍后重试')
+    ElMessage.error(error?.response?.data?.message || t("导入失败，请稍后重试"))
   } finally {
     submitting.value = false
   }

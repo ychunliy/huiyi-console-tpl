@@ -1,7 +1,7 @@
 <template>
   <el-drawer
     v-model="visible"
-    :title="task?.title || '任务详情'"
+    :title="task?.title || $t('任务详情')"
     size="640px"
     direction="rtl"
     @close="handleClose"
@@ -10,31 +10,31 @@
       <!-- 顶部元信息 -->
       <div class="detail-meta">
         <div class="meta-row">
-          <span class="meta-label">编号</span>
+          <span class="meta-label">{{ $t("编号") }}</span>
           <span class="meta-code">{{ task.code }}</span>
-          <el-tag :type="statusTagType" size="small" effect="light">{{ statusLabel }}</el-tag>
-          <el-tag :type="priorityTagType" size="small" effect="plain">{{ priorityLabel }}</el-tag>
+          <el-tag :type="statusTagType" size="small" effect="light">{{ $t(statusLabel) }}</el-tag>
+          <el-tag :type="priorityTagType" size="small" effect="plain">{{ $t(priorityLabel) }}</el-tag>
         </div>
         <div class="meta-row">
-          <span class="meta-label">分类</span>
+          <span class="meta-label">{{ $t("分类") }}</span>
           <span>
             <el-tag :color="task.category_color" effect="dark" size="small">{{ task.category_name }}</el-tag>
           </span>
         </div>
         <div class="meta-row">
-          <span class="meta-label">创建人</span>
-          <span>{{ task.creator_name || '未知' }}</span>
+          <span class="meta-label">{{ $t("创建人") }}</span>
+          <span>{{ task.creator_name || $t("未知") }}</span>
         </div>
         <div class="meta-row">
-          <span class="meta-label">负责人</span>
-          <span>{{ task.assignee_name || '未指派' }}</span>
+          <span class="meta-label">{{ $t("负责人") }}</span>
+          <span>{{ task.assignee_name || $t("未指派") }}</span>
         </div>
         <div class="meta-row" v-if="task.due_date">
-          <span class="meta-label">截止日期</span>
+          <span class="meta-label">{{ $t("截止日期") }}</span>
           <span>{{ task.due_date }}</span>
         </div>
         <div class="meta-row">
-          <span class="meta-label">创建时间</span>
+          <span class="meta-label">{{ $t("创建时间") }}</span>
           <span>{{ formatDate(task.created_at) }}</span>
         </div>
       </div>
@@ -51,29 +51,29 @@
             size="small"
             @click="changeStatus(s.value)"
           >
-            {{ s.label }}
+            {{ $t(s.label) }}
           </el-button>
         </el-button-group>
-        <el-button size="small" @click="emit('edit', task)">编辑</el-button>
-        <el-button size="small" type="danger" plain @click="confirmDelete">删除</el-button>
+        <el-button size="small" @click="emit('edit', task)">{{ $t("编辑") }}</el-button>
+        <el-button size="small" type="danger" plain @click="confirmDelete">{{ $t("删除") }}</el-button>
       </div>
 
       <el-divider />
 
       <!-- 描述 -->
       <div v-if="task.description" class="section">
-        <h4>任务描述</h4>
+        <h4>{{ $t("任务描述") }}</h4>
         <div class="description">{{ task.description }}</div>
       </div>
 
       <!-- 协作人 -->
       <div v-if="task.assignees && task.assignees.length" class="section">
-        <h4>协作人（{{ task.assignees.length }}）</h4>
+        <h4>{{ $t("协作人（") }}{{ task.assignees.length }}）</h4>
         <div class="assignee-list">
           <div v-for="a in task.assignees" :key="a.user_id" class="assignee-item">
             <el-avatar :size="28">{{ (a.real_name || a.username || '?').charAt(0) }}</el-avatar>
             <span>{{ a.real_name || a.username }}</span>
-            <el-tag size="small" effect="plain">{{ roleLabel(a.role) }}</el-tag>
+            <el-tag size="small" effect="plain">{{ $t(roleLabel(a.role)) }}</el-tag>
           </div>
         </div>
       </div>
@@ -81,8 +81,8 @@
       <!-- 子任务 -->
       <div class="section">
         <div class="section-header">
-          <h4>子任务（{{ task.subtasks?.length || 0 }}）</h4>
-          <el-button type="primary" link size="small" @click="addSubtask">+ 添加子任务</el-button>
+          <h4>{{ $t("子任务（") }}{{ task.subtasks?.length || 0 }}）</h4>
+          <el-button type="primary" link size="small" @click="addSubtask">{{ $t("+ 添加子任务") }}</el-button>
         </div>
         <div v-if="task.subtasks && task.subtasks.length" class="subtask-list">
           <div v-for="st in task.subtasks" :key="st.id" class="subtask-item" @click="loadSubtask(st.id)">
@@ -91,15 +91,15 @@
             <el-icon class="subtask-status" v-else><CirclePlus /></el-icon>
             <span class="subtask-code">{{ st.code }}</span>
             <span class="subtask-title">{{ st.title }}</span>
-            <span class="subtask-assignee">{{ st.assignee_name || '未指派' }}</span>
+            <span class="subtask-assignee">{{ st.assignee_name || $t("未指派") }}</span>
           </div>
         </div>
-        <el-empty v-else description="暂无子任务" :image-size="60" />
+        <el-empty v-else :description='$t("暂无子任务")' :image-size="60" />
       </div>
 
       <!-- 操作日志 -->
       <div v-if="task.activities && task.activities.length" class="section">
-        <h4>活动日志</h4>
+        <h4>{{ $t("活动日志") }}</h4>
         <el-timeline>
           <el-timeline-item
             v-for="act in task.activities"
@@ -116,6 +116,8 @@
 </template>
 
 <script setup lang="ts">
+import { t, locale } from '@/i18n';
+
 import { computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { CircleCheckFilled, Loading, CirclePlus } from '@element-plus/icons-vue'
@@ -173,7 +175,7 @@ function roleLabel(role: string) {
 }
 
 function formatDate(d: string) {
-  return new Date(d).toLocaleString('zh-CN', { hour12: false })
+  return new Date(d).toLocaleString(locale.value, { hour12: false })
 }
 
 function activityType(action: string) {
@@ -184,15 +186,15 @@ function activityType(action: string) {
 }
 
 function activityLabel(act: any) {
-  const user = act.user_name || '系统'
+  const user = act.user_name || t('系统')
   const actionMap: Record<string, string> = {
-    created: `${user} 创建了任务`,
-    assigned: `${user} 调整了协作人`,
-    status_changed: `${user} 更新了状态`,
-    updated: `${user} 更新了任务`,
-    commented: `${user} 添加了评论`,
-    attached: `${user} 上传了附件`,
-    subtask_added: `${user} 添加了子任务`
+    created: t("{p0} 创建了任务", {p0: user}),
+    assigned: t("{p0} 调整了协作人", {p0: user}),
+    status_changed: t("{p0} 更新了状态", {p0: user}),
+    updated: t("{p0} 更新了任务", {p0: user}),
+    commented: t("{p0} 添加了评论", {p0: user}),
+    attached: t("{p0} 上传了附件", {p0: user}),
+    subtask_added: t("{p0} 添加了子任务", {p0: user})
   }
   return actionMap[act.action] || `${user}：${act.action}`
 }
@@ -201,35 +203,35 @@ async function changeStatus(newStatus: string) {
   if (!props.task || props.task.status === newStatus) return
   try {
     await updateTask(props.task.id, { status: newStatus as any })
-    ElMessage.success('状态已更新')
+    ElMessage.success(t("状态已更新"))
     emit('updated')
   } catch (err: any) {
-    ElMessage.error(err?.response?.data?.message || '更新失败')
+    ElMessage.error(err?.response?.data?.message || t("更新失败"))
   }
 }
 
 async function confirmDelete() {
   if (!props.task) return
   try {
-    await ElMessageBox.confirm(`确定删除任务「${props.task.title}」吗？子任务也会被删除。`, '删除确认', {
+    await ElMessageBox.confirm(t("确定删除任务「{p0}」吗？子任务也会被删除。", {p0: props.task.title}), t("删除确认"), {
       type: 'warning',
-      confirmButtonText: '删除',
-      cancelButtonText: '取消',
+      confirmButtonText: t("删除"),
+      cancelButtonText: t("取消"),
       confirmButtonClass: 'el-button--danger'
     })
     await deleteTask(props.task.id)
-    ElMessage.success('任务已删除')
+    ElMessage.success(t("任务已删除"))
     emit('deleted')
     handleClose()
   } catch (err: any) {
     if (err !== 'cancel') {
-      ElMessage.error(err?.response?.data?.message || '删除失败')
+      ElMessage.error(err?.response?.data?.message || t("删除失败"))
     }
   }
 }
 
 function addSubtask() {
-  ElMessage.info('子任务功能：编辑父任务时切换到父任务后可创建，或在列表新建时指定 parent_task_id')
+  ElMessage.info(t("子任务功能：编辑父任务时切换到父任务后可创建，或在列表新建时指定 parent_task_id"))
 }
 
 async function loadSubtask(id: number) {

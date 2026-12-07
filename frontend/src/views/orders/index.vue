@@ -3,7 +3,7 @@
     <div class="search-area">
       <el-input
         v-model="searchKeyword"
-        placeholder="订单号 / 客户 / 买家账号 / 物流单号 / 店铺"
+        :placeholder='$t("订单号 / 客户 / 买家账号 / 物流单号 / 店铺")'
         class="search-input"
         clearable
         @keyup.enter="handleSearch"
@@ -18,70 +18,70 @@
           </el-button>
         </template>
       </el-input>
-      <el-select v-model="platformFilter" placeholder="平台" clearable class="status-select" @change="handleSearch">
-        <el-option v-for="(label, value) in PLATFORM_LABELS" :key="value" :label="label" :value="value" />
+      <el-select v-model="platformFilter" :placeholder='$t("平台")' clearable class="status-select" @change="handleSearch">
+        <el-option v-for="(label, value) in PLATFORM_LABELS" :key="value" :label="$t(label)" :value="value" />
       </el-select>
-      <el-select v-model="statusFilter" placeholder="订单状态" clearable class="status-select" @change="handleSearch">
-        <el-option v-for="(label, value) in STATUS_LABELS" :key="value" :label="label" :value="value" />
+      <el-select v-model="statusFilter" :placeholder='$t("订单状态")' clearable class="status-select" @change="handleSearch">
+        <el-option v-for="(label, value) in STATUS_LABELS" :key="value" :label="$t(label)" :value="value" />
       </el-select>
-      <el-select v-model="countedFilter" placeholder="计入业绩" clearable class="status-select" @change="handleSearch">
-        <el-option label="计入" value="1" />
-        <el-option label="不计入" value="0" />
+      <el-select v-model="countedFilter" :placeholder='$t("计入业绩")' clearable class="status-select" @change="handleSearch">
+        <el-option :label='$t("计入")' value="1" />
+        <el-option :label='$t("不计入")' value="0" />
       </el-select>
       <el-date-picker
         v-model="dateRange"
         type="daterange"
-        range-separator="至"
-        start-placeholder="下单开始日期"
-        end-placeholder="下单结束日期"
+        :range-separator='$t("至")'
+        :start-placeholder='$t("下单开始日期")'
+        :end-placeholder='$t("下单结束日期")'
         value-format="YYYY-MM-DD"
         class="date-picker"
         @change="handleSearch"
       />
-      <el-button type="primary" class="import-btn" @click="importVisible = true">导入</el-button>
+      <el-button type="primary" class="import-btn" @click="importVisible = true">{{ $t("导入") }}</el-button>
     </div>
 
     <div class="table-container">
       <el-table :data="tableData" style="width: 100%" v-loading="loading" @row-click="goDetail">
-        <el-table-column label="平台" width="130" align="center">
+        <el-table-column :label='$t("平台")' width="130" align="center">
           <template #default="{ row }">
-            <el-tag :type="platformTagType(row.platform)" effect="light">{{ PLATFORM_LABELS[row.platform] || row.platform }}</el-tag>
+            <el-tag :type="platformTagType(row.platform)" effect="light">{{ $t(PLATFORM_LABELS[row.platform] || row.platform ) }}</el-tag>
             <div v-if="row.shop_name" class="shop-name" :title="row.shop_name">{{ row.shop_name }}</div>
           </template>
         </el-table-column>
-        <el-table-column prop="order_no" label="订单号" min-width="150" show-overflow-tooltip>
+        <el-table-column prop="order_no" :label='$t("订单号")' min-width="150" show-overflow-tooltip>
           <template #default="{ row }">{{ row.order_no || '-' }}</template>
         </el-table-column>
-        <el-table-column prop="buyer_name" label="客户 / 收件人" min-width="130" show-overflow-tooltip>
+        <el-table-column prop="buyer_name" :label='$t("客户 / 收件人")' min-width="130" show-overflow-tooltip>
           <template #default="{ row }">{{ row.buyer_name || '-' }}</template>
         </el-table-column>
-        <el-table-column prop="item_count" label="件数" width="80" align="right">
+        <el-table-column prop="item_count" :label='$t("件数")' width="80" align="right">
           <template #default="{ row }">{{ row.item_count ?? '-' }}</template>
         </el-table-column>
-        <el-table-column label="订单金额" min-width="110" align="right">
+        <el-table-column :label='$t("订单金额")' min-width="110" align="right">
           <template #default="{ row }">{{ formatAmount(row.total_amount, row.currency) }}</template>
         </el-table-column>
-        <el-table-column label="实付金额" min-width="110" align="right">
+        <el-table-column :label='$t("实付金额")' min-width="110" align="right">
           <template #default="{ row }">{{ formatAmount(row.paid_amount, row.currency) }}</template>
         </el-table-column>
-        <el-table-column label="状态" width="100" align="center">
+        <el-table-column :label='$t("状态")' width="100" align="center">
           <template #default="{ row }">
             <el-tag :type="statusTagType(row.status_code)" :effect="row.status_code === 'shipped' ? 'plain' : 'light'">
-              {{ STATUS_LABELS[row.status_code] || row.order_status || '未知' }}
+              {{ $t(STATUS_LABELS[row.status_code] || row.order_status || $t("未知") ) }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="计入业绩" width="95" align="center">
+        <el-table-column :label='$t("计入业绩")' width="95" align="center">
           <template #default="{ row }">
-            <el-tag :type="row.is_counted ? 'success' : 'info'" effect="plain">{{ row.is_counted ? '是' : '否' }}</el-tag>
+            <el-tag :type="row.is_counted ? 'success' : 'info'" effect="plain">{{ row.is_counted ? $t("是") : $t("否") }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="下单时间" min-width="160">
+        <el-table-column :label='$t("下单时间")' min-width="160">
           <template #default="{ row }">{{ formatTime(row.order_time) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="80" align="center" fixed="right">
+        <el-table-column :label='$t("操作")' width="80" align="center" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click.stop="goDetail(row)">详情</el-button>
+            <el-button link type="primary" size="small" @click.stop="goDetail(row)">{{ $t("详情") }}</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -103,6 +103,8 @@
 </template>
 
 <script lang="ts" setup>
+
+
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { getOrderList, PLATFORM_LABELS, STATUS_LABELS } from '@/api/order'

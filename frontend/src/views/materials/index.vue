@@ -2,20 +2,20 @@
   <section class="materials">
     <div class="page-heading">
       <div>
-        <h2>素材管理</h2>
-        <p>上传、整理与发布品牌图片和视频，PC / H5 素材库共用一份数据。</p>
+        <h2>{{ $t("素材管理") }}</h2>
+        <p>{{ $t("上传、整理与发布品牌图片和视频，PC / H5 素材库共用一份数据。") }}</p>
       </div>
       <div>
-        <el-button @click="scanOss(false)">导入 OSS 素材</el-button
+        <el-button @click="scanOss(false)">{{ $t("导入 OSS 素材") }}</el-button
         ><el-button
           :loading="publishingAll"
           :disabled="!!busyId || loading"
           @click="publishAll"
-          >全部发布</el-button
-        ><el-button type="primary" @click="open()">上传素材</el-button>
+          >{{ $t("全部发布") }}</el-button
+        ><el-button type="primary" @click="open()">{{ $t("上传素材") }}</el-button>
       </div>
     </div>
-    <el-alert v-if="error" :title="error" type="error" :closable="false" />
+    <el-alert v-if="error" :title="$t(error)" type="error" :closable="false" />
     <el-tabs
       v-model="kind"
       @tab-change="
@@ -23,10 +23,10 @@
         load();
       "
     >
-      <el-tab-pane label="全部素材" name="" /><el-tab-pane
-        label="Videos 视频"
+      <el-tab-pane :label='$t("全部素材")' name="" /><el-tab-pane
+        :label='$t("Videos 视频")'
         name="video"
-      /><el-tab-pane label="Images 图片" name="image" />
+      /><el-tab-pane :label='$t("Images 图片")' name="image" />
     </el-tabs>
     <div class="tools">
       <el-input
@@ -44,14 +44,14 @@
       />
       <el-select
         v-model="status"
-        placeholder="全部发布状态"
+        :placeholder='$t("全部发布状态")'
         clearable
         @change="
           page = 1;
           load();
         "
-        ><el-option label="已发布" value="published" /><el-option
-          label="已下架"
+        ><el-option :label='$t("已发布")' value="published" /><el-option
+          :label='$t("已下架")'
           value="draft"
       /></el-select>
       <el-button
@@ -59,25 +59,25 @@
           page = 1;
           load();
         "
-        >查询</el-button
-      ><el-button @click="load">刷新</el-button>
+        >{{ $t("查询") }}</el-button
+      ><el-button @click="load">{{ $t("刷新") }}</el-button>
     </div>
     <el-table
       v-loading="loading"
       :data="items"
       stripe
       border
-      empty-text="暂无素材，请上传第一份素材"
+      :empty-text='$t("暂无素材，请上传第一份素材")'
       class="metadata-table"
     >
       <el-table-column
         prop="name"
-        label="Product / 素材名称"
+        :label='$t("Product / 素材名称")'
         min-width="300"
         fixed="left"
         show-overflow-tooltip
       />
-      <el-table-column label="Source Type / 来源类型" min-width="180"
+      <el-table-column :label='$t("Source Type / 来源类型")' min-width="180"
         ><template #default="{ row }"
           ><div class="material-tags">
             <el-tag
@@ -89,7 +89,7 @@
           </div></template
         ></el-table-column
       >
-      <el-table-column label="Type / 内容类型" min-width="155"
+      <el-table-column :label='$t("Type / 内容类型")' min-width="155"
         ><template #default="{ row }"
           ><div class="material-tags">
             <el-tag
@@ -102,7 +102,7 @@
           </div></template
         ></el-table-column
       >
-      <el-table-column label="Series / 系列" min-width="145"
+      <el-table-column :label='$t("Series / 系列")' min-width="145"
         ><template #default="{ row }"
           ><div class="material-tags">
             <el-tag
@@ -115,7 +115,7 @@
           </div></template
         ></el-table-column
       >
-      <el-table-column label="Model / 型号" min-width="145"
+      <el-table-column :label='$t("Model / 型号")' min-width="145"
         ><template #default="{ row }"
           ><div class="material-tags">
             <el-tag v-for="tag in row.modelTags" :key="tag" effect="light">{{
@@ -130,13 +130,13 @@
         }}</template></el-table-column
       >
       <el-table-column
-        :label="
+        :label="$t(
           kind === 'video'
-            ? 'Video / 视频文件'
+            ? $t('Video / 视频文件')
             : kind === 'image'
-              ? '图片链接 / 文件'
-              : 'Video / 图片链接'
-        "
+              ? $t('图片链接 / 文件')
+              : $t('Video / 图片链接')
+        )"
         min-width="300"
         show-overflow-tooltip
       >
@@ -150,14 +150,14 @@
           ><span v-if="row.demo" class="demo-label">DEMO</span></template
         >
       </el-table-column>
-      <el-table-column prop="platform" label="Platform / 平台" min-width="145"
+      <el-table-column prop="platform" :label='$t("Platform / 平台")' min-width="145"
         ><template #default="{ row }">{{
           row.platform || "—"
         }}</template></el-table-column
       >
       <el-table-column
         prop="operatorName"
-        label="操作人"
+        :label='$t("操作人")'
         min-width="175"
         show-overflow-tooltip
         ><template #default="{ row }">{{
@@ -169,7 +169,7 @@
           (item) => !['sourceType', 'commercialUseStatus'].includes(item.field),
         )"
         :key="item.field"
-        :label="item.label"
+        :label="$t(item.label)"
         min-width="185"
         ><template #default="{ row }"
           ><div class="material-tags">
@@ -182,14 +182,14 @@
       >
       <el-table-column
         prop="vehicleBrandModel"
-        label="Vehicle Brand Model / 车辆型号"
+        :label='$t("Vehicle Brand Model / 车辆型号")'
         min-width="230"
         show-overflow-tooltip
         ><template #default="{ row }">{{
           row.vehicleBrandModel || "—"
         }}</template></el-table-column
       >
-      <el-table-column label="Commercial Use Status / 商用状态" min-width="230"
+      <el-table-column :label='$t("Commercial Use Status / 商用状态")' min-width="230"
         ><template #default="{ row }"
           ><div class="material-tags">
             <el-tag
@@ -203,43 +203,43 @@
       >
       <el-table-column
         prop="licenseTerm"
-        label="License Term / 授权期限"
+        :label='$t("License Term / 授权期限")'
         min-width="190"
         show-overflow-tooltip
         ><template #default="{ row }">{{
           row.licenseTerm || "—"
         }}</template></el-table-column
       >
-      <el-table-column label="Status / 发布状态" width="175"
+      <el-table-column :label='$t("Status / 发布状态")' width="175"
         ><template #default="{ row }"
           ><el-tag :type="row.status === 'published' ? 'success' : 'info'">{{
-            row.status === "published" ? "已发布" : "已下架"
+            row.status === "published" ? $t("已发布") : $t("已下架")
           }}</el-tag></template
         ></el-table-column
       >
-      <el-table-column label="操作" width="210" fixed="right"
+      <el-table-column :label='$t("操作")' width="210" fixed="right"
         ><template #default="{ row }"
           ><el-button link type="primary" @click="showPreview(row)"
-            >预览</el-button
-          ><el-button link type="primary" @click="open(row)">编辑</el-button
+            >{{ $t("预览") }}</el-button
+          ><el-button link type="primary" @click="open(row)">{{ $t("编辑") }}</el-button
           ><el-button
             link
             type="primary"
             :disabled="!!busyId || publishingAll"
             @click="toggle(row)"
-            >{{ row.status === "published" ? "下架" : "发布" }}</el-button
+            >{{ row.status === "published" ? $t("下架") : $t("发布") }}</el-button
           ><el-button
             link
             type="danger"
             :disabled="!!busyId || publishingAll"
             @click="remove(row)"
-            >删除</el-button
+            >{{ $t("删除") }}</el-button
           ></template
         ></el-table-column
       >
     </el-table>
     <p class="table-hint">
-      左右滚动查看全部字段。系列使用固定选项，其他标签可多选和创建；操作人由系统自动记录。
+      {{ $t("左右滚动查看全部字段。系列使用固定选项，其他标签可多选和创建；操作人由系统自动记录。") }}
     </p>
     <el-pagination
       v-model:current-page="page"
@@ -250,35 +250,35 @@
     />
     <el-dialog
       v-model="importVisible"
-      title="导入 OSS 素材"
+      :title='$t("导入 OSS 素材")'
       width="min(620px, 94vw)"
       :close-on-click-modal="false"
       :close-on-press-escape="!importBusy"
       :show-close="!importBusy"
     >
       <p>
-        导入来源：<code>{{ importBucket || "读取中…" }}</code
-        >。扫描 <code>Images/</code> 和
+        {{ $t("导入来源：") }}<code>{{ importBucket || $t("读取中…") }}</code
+        >{{ $t("。扫描") }} <code>Images/</code> {{ $t("和") }}
         <code>Videos/</code
-        >。新记录初始为已下架，可在列表直接发布或全部发布，分类可稍后补充。
+        >{{ $t("。新记录初始为已下架，可在列表直接发布或全部发布，分类可稍后补充。") }}
       </p>
       <el-alert
         v-if="importError"
-        :title="importError"
+        :title="$t(importError)"
         type="error"
         :closable="false"
       />
       <div v-loading="importBusy" class="import-result">
         <p>
-          已扫描 {{ importCounts.scanned }} 项 · 已登记
-          {{ importCounts.alreadyImported }} 项 · 已跳过
-          {{ importCounts.skipped }} 项
+          {{ $t("已扫描") }} {{ importCounts.scanned }} {{ $t("项 · 已登记") }}
+          {{ importCounts.alreadyImported }} {{ $t("项 · 已跳过") }}
+          {{ importCounts.skipped }} {{ $t("项") }}
         </p>
         <p v-if="importStage === 'preview'">
-          可导入 {{ importCounts.pending }} 项
+          {{ $t("可导入") }} {{ importCounts.pending }} {{ $t("项") }}
         </p>
         <p v-if="importStage === 'done'">
-          本次已导入 {{ importCounts.added }} 条素材，状态为已下架
+          {{ $t("本次已导入") }} {{ importCounts.added }} {{ $t("条素材，状态为已下架") }}
         </p>
         <ul v-if="importSample.length">
           <li v-for="key in importSample" :key="key">{{ key }}</li>
@@ -286,25 +286,25 @@
       </div>
       <template #footer>
         <el-button :disabled="importBusy" @click="importVisible = false"
-          >关闭</el-button
+          >{{ $t("关闭") }}</el-button
         >
         <el-button
           v-if="importError"
           :disabled="importBusy"
           @click="scanOss(false)"
-          >重新预览</el-button
+          >{{ $t("重新预览") }}</el-button
         >
         <el-button
           v-if="importStage === 'preview' && importCounts.pending"
           type="primary"
           @click="scanOss(true)"
-          >导入素材</el-button
+          >{{ $t("导入素材") }}</el-button
         >
       </template>
     </el-dialog>
     <el-dialog
       v-model="visible"
-      :title="editing ? '编辑素材' : '上传新素材'"
+      :title="editing ? $t('编辑素材') : $t('上传新素材')"
       width="700px"
       :close-on-click-modal="!saving"
       :close-on-press-escape="!saving"
@@ -313,7 +313,7 @@
       <el-form label-position="top" class="material-form">
         <el-form-item
           v-if="!editing"
-          label="Video / 图片文件"
+          :label='$t("Video / 图片文件")'
           required
           class="full"
           ><input
@@ -322,22 +322,21 @@
             :disabled="saving"
             @change="selectFile"
           /><small
-            >默认单文件最大 200MB；推荐 MP4 视频，可兼容手机浏览器。</small
+            >{{ $t("默认单文件最大 200MB；推荐 MP4 视频，可兼容手机浏览器。") }}</small
           ></el-form-item
         >
-        <el-form-item label="Product / 素材名称（自动生成）" class="full"
+        <el-form-item :label='$t("Product / 素材名称（自动生成）")' class="full"
           ><el-input
             :model-value="generatedName"
             type="textarea"
             :autosize="{ minRows: 2, maxRows: 5 }"
             readonly
-            placeholder="选择下方字段后自动生成"
+            :placeholder='$t("选择下方字段后自动生成")'
           /><small
-            >按下方字段顺序生成；空值跳过，多选用 +
-            连接。未填写字段时保留原名称。</small
+            >{{ $t("按下方字段顺序生成；空值跳过，多选用 + 连接。未填写字段时保留原名称。") }}</small
           ></el-form-item
         >
-        <el-form-item label="Source Type / 来源类型"
+        <el-form-item :label='$t("Source Type / 来源类型")'
           ><el-select
             v-model="form.sourceTypeTags"
             multiple
@@ -346,14 +345,14 @@
             default-first-option
             :multiple-limit="50"
             clearable
-            placeholder="查找或创建选项"
+            :placeholder='$t("查找或创建选项")'
             ><el-option
               v-for="value in optionsFor(optionalFields[0])"
               :key="value"
               :label="value"
               :value="value" /></el-select
         ></el-form-item>
-        <el-form-item label="Type / 内容类型"
+        <el-form-item :label='$t("Type / 内容类型")'
           ><el-select
             v-model="form.typeTags"
             multiple
@@ -361,21 +360,21 @@
             allow-create
             default-first-option
             :multiple-limit="50"
-            placeholder="查找或创建选项"
+            :placeholder='$t("查找或创建选项")'
             ><el-option
               v-for="value in types"
               :key="value"
               :label="value"
               :value="value" /></el-select
         ></el-form-item>
-        <el-form-item label="Series / 系列"
+        <el-form-item :label='$t("Series / 系列")'
           ><el-select
             v-model="form.seriesTags"
             multiple
             filterable
             default-first-option
             :multiple-limit="6"
-            placeholder="选择系列"
+            :placeholder='$t("选择系列")'
             @keydown.enter.capture="guardSeriesSearch"
             @change="changeSeries"
             ><el-option
@@ -389,7 +388,7 @@
               :value="value"
               disabled /></el-select
         ></el-form-item>
-        <el-form-item label="Model / 型号"
+        <el-form-item :label='$t("Model / 型号")'
           ><el-select
             v-model="form.modelTags"
             multiple
@@ -398,7 +397,7 @@
             default-first-option
             :multiple-limit="50"
             :loading="optionsLoading"
-            placeholder="查找或创建选项"
+            :placeholder='$t("查找或创建选项")'
             ><el-option
               v-for="value in models"
               :key="value"
@@ -406,13 +405,13 @@
               :value="value" /></el-select
         ></el-form-item>
         <el-form-item label="SKU"
-          ><el-input v-model="form.sku" maxlength="100" placeholder="输入 SKU"
+          ><el-input v-model="form.sku" maxlength="100" :placeholder='$t("输入 SKU")'
         /></el-form-item>
-        <el-form-item label="Platform / 平台"
+        <el-form-item :label='$t("Platform / 平台")'
           ><el-input
             v-model="form.platform"
             maxlength="100"
-            placeholder="输入平台"
+            :placeholder='$t("输入平台")'
         /></el-form-item>
         <el-form-item
           v-for="item in optionalFields.filter(
@@ -420,7 +419,7 @@
               !['sourceType', 'commercialUseStatus'].includes(item.field),
           )"
           :key="item.field"
-          :label="item.label"
+          :label="$t(item.label)"
           ><el-select
             v-model="form[item.key]"
             multiple
@@ -429,20 +428,20 @@
             default-first-option
             :multiple-limit="50"
             clearable
-            placeholder="查找或创建选项"
+            :placeholder='$t("查找或创建选项")'
             ><el-option
               v-for="value in optionsFor(item)"
               :key="value"
               :label="value"
               :value="value" /></el-select
         ></el-form-item>
-        <el-form-item label="Vehicle Brand Model / 车辆型号"
+        <el-form-item :label='$t("Vehicle Brand Model / 车辆型号")'
           ><el-input
             v-model="form.vehicleBrandModel"
             maxlength="100"
-            placeholder="输入车辆型号"
+            :placeholder='$t("输入车辆型号")'
         /></el-form-item>
-        <el-form-item label="Commercial Use Status / 商用状态"
+        <el-form-item :label='$t("Commercial Use Status / 商用状态")'
           ><el-select
             v-model="form.commercialUseStatusTags"
             multiple
@@ -451,23 +450,23 @@
             default-first-option
             :multiple-limit="50"
             clearable
-            placeholder="查找或创建选项"
+            :placeholder='$t("查找或创建选项")'
             ><el-option
               v-for="value in optionsFor(optionalFields[5])"
               :key="value"
               :label="value"
               :value="value" /></el-select
         ></el-form-item>
-        <el-form-item label="License Term / 授权期限"
+        <el-form-item :label='$t("License Term / 授权期限")'
           ><el-input
             v-model="form.licenseTerm"
             maxlength="200"
-            placeholder="输入授权期限"
+            :placeholder='$t("输入授权期限")'
         /></el-form-item>
-        <el-form-item label="文件类型"
+        <el-form-item :label='$t("文件类型")'
           ><el-select v-model="form.kind" :disabled="!!editing || !!file"
-            ><el-option label="图片 Images" value="image" /><el-option
-              label="视频 Videos"
+            ><el-option :label='$t("图片 Images")' value="image" /><el-option
+              :label='$t("视频 Videos")'
               value="video" /></el-select
         ></el-form-item>
         <div v-if="optionsError || metadataError" class="full options-warning">
@@ -479,13 +478,13 @@
               loadProductOptions();
               loadMetadata();
             "
-            >重新加载选项</el-button
+            >{{ $t("重新加载选项") }}</el-button
           >
         </div>
-        <el-form-item label="Status / 发布状态"
+        <el-form-item :label='$t("Status / 发布状态")'
           ><el-select v-model="form.status"
-            ><el-option label="已下架" value="draft" /><el-option
-              label="已发布"
+            ><el-option :label='$t("已下架")' value="draft" /><el-option
+              :label='$t("已发布")'
               value="published" /></el-select
         ></el-form-item>
         <el-progress
@@ -495,15 +494,15 @@
         />
       </el-form>
       <template #footer
-        ><el-button :disabled="saving" @click="visible = false">取消</el-button
+        ><el-button :disabled="saving" @click="visible = false">{{ $t("取消") }}</el-button
         ><el-button type="primary" :loading="saving" @click="save">{{
-          form.status === "published" ? "保存并发布" : "保存"
+          form.status === "published" ? $t("保存并发布") : $t("保存")
         }}</el-button></template
       >
     </el-dialog>
     <el-dialog
       v-model="previewVisible"
-      title="素材预览"
+      :title='$t("素材预览")'
       width="800px"
       @closed="revokePreview"
       ><video
@@ -515,12 +514,14 @@
         v-else
         :src="previewUrl"
         class="preview"
-        alt="素材预览"
+        :alt='$t("素材预览")'
     /></el-dialog>
   </section>
 </template>
 
 <script setup lang="ts">
+import { t } from '@/i18n';
+
 import { computed, onMounted, onUnmounted, ref, reactive } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { assetDisplayName, originalAssetStem } from "@/utils/asset-names";
@@ -698,7 +699,7 @@ async function loadProductOptions() {
     if (id === optionsLoadId) productOptions.value = rows;
   } catch {
     if (id === optionsLoadId)
-      optionsError.value = "ERP 型号下拉加载失败，请重试，也可手动输入。";
+      optionsError.value = t("ERP 型号下拉加载失败，请重试，也可手动输入。");
   } finally {
     if (id === optionsLoadId) optionsLoading.value = false;
   }
@@ -724,7 +725,7 @@ async function loadMetadata() {
     );
     metadata.value = data;
   } catch {
-    metadataError.value = "素材已有选项加载失败，可重试或输入新值。";
+    metadataError.value = t("素材已有选项加载失败，可重试或输入新值。");
   }
 }
 function open(row: MediaAsset | null = null) {
@@ -778,10 +779,10 @@ async function scanOss(write: boolean) {
     }
     importStage.value = write ? "done" : "preview";
     if (write)
-      ElMessage.success(`已导入 ${importCounts.added} 条素材，状态为已下架`);
+      ElMessage.success(t("已导入 {p0} 条素材，状态为已下架", {p0: importCounts.added}));
   } catch (e) {
     importError.value = write
-      ? `${mediaError(e)}。已导入的素材会保留，可以重新预览并继续导入。`
+      ? t("{p0}。已导入的素材会保留，可以重新预览并继续导入。", {p0: mediaError(e)})
       : mediaError(e);
   } finally {
     importBusy.value = false;
@@ -802,7 +803,7 @@ function selectFile(event: Event) {
 }
 async function save() {
   if (!editing.value && !file.value) {
-    ElMessage.warning("请选择素材文件");
+    ElMessage.warning(t("请选择素材文件"));
     return;
   }
   saving.value = true;
@@ -828,12 +829,12 @@ async function save() {
     visible.value = false;
     ElMessage.success(
       form.status === "published"
-        ? "素材已发布，H5 / PC 素材库刷新后即可看到"
-        : "已保存，素材处于已下架状态",
+        ? t("素材已发布，H5 / PC 素材库刷新后即可看到")
+        : t("已保存，素材处于已下架状态"),
     );
     await load();
   } catch (e) {
-    ElMessage.error(mediaError(e));
+    ElMessage.error(t(mediaError(e)));
   } finally {
     saving.value = false;
   }
@@ -846,10 +847,10 @@ async function toggle(row: MediaAsset) {
     await mediaRequest.patch(`${mediaEndpoint}/assets/${row.id}`, {
       status: next,
     });
-    ElMessage.success(next === "published" ? "素材已发布" : "素材已下架");
+    ElMessage.success(next === "published" ? t("素材已发布") : t("素材已下架"));
     await load();
   } catch (e) {
-    ElMessage.error(mediaError(e));
+    ElMessage.error(t(mediaError(e)));
   } finally {
     busyId.value = "";
   }
@@ -868,12 +869,12 @@ async function publishAll() {
     status.value = "published";
     ElMessage.success(
       data.published
-        ? `已发布 ${data.published} 条素材，H5 / PC 素材库刷新后即可看到`
-        : "全部素材均已发布",
+        ? t("已发布 {p0} 条素材，H5 / PC 素材库刷新后即可看到", {p0: data.published})
+        : t("全部素材均已发布"),
     );
     await load();
   } catch (e) {
-    ElMessage.error(mediaError(e));
+    ElMessage.error(t(mediaError(e)));
   } finally {
     publishingAll.value = false;
   }
@@ -881,10 +882,10 @@ async function publishAll() {
 async function remove(row: MediaAsset) {
   if (busyId.value || publishingAll.value) return;
   const message = row.importedFromOss
-    ? `确定删除「${row.name}」的素材登记？OSS 原文件会保留。`
-    : `确定永久删除「${row.name}」及其文件？`;
+    ? t("确定删除「{p0}」的素材登记？OSS 原文件会保留。", {p0: row.name})
+    : t('确定删除「{p0}」及对应文件吗？此操作无法撤销。', { p0: row.name });
   try {
-    await ElMessageBox.confirm(message, "删除素材", { type: "warning" });
+    await ElMessageBox.confirm(message, t("删除素材"), { type: "warning" });
   } catch {
     return;
   }
@@ -892,10 +893,10 @@ async function remove(row: MediaAsset) {
   busyId.value = row.id;
   try {
     await mediaRequest.delete(`${mediaEndpoint}/assets/${row.id}`);
-    ElMessage.success("素材已删除");
+    ElMessage.success(t("素材已删除"));
     await load();
   } catch (e) {
-    ElMessage.error(mediaError(e));
+    ElMessage.error(t(mediaError(e)));
   } finally {
     busyId.value = "";
   }
@@ -919,7 +920,7 @@ async function showPreview(row: MediaAsset) {
     }
     previewVisible.value = true;
   } catch (e) {
-    ElMessage.error(mediaError(e));
+    ElMessage.error(t(mediaError(e)));
   }
 }
 onMounted(load);

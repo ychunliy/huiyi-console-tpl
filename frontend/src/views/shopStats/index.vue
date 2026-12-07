@@ -3,23 +3,23 @@
     <!-- 页头 -->
     <div class="page-head">
       <div class="head-left">
-        <h1>店铺数据概览</h1>
-        <p>各店铺订单与销售表现概览</p>
+        <h1>{{ $t("店铺数据概览") }}</h1>
+        <p>{{ $t("各店铺订单与销售表现概览") }}</p>
       </div>
       <div class="head-right">
         <el-select v-model="platformFilter" class="platform-select">
-          <el-option label="全部平台" value="all" />
+          <el-option :label='$t("全部平台")' value="all" />
           <el-option
             v-for="(label, value) in PLATFORM_LABELS"
             :key="value"
-            :label="label"
+            :label="$t(label)"
             :value="value"
           />
         </el-select>
         <el-radio-group v-model="rangeDays" class="range-switch">
-          <el-radio-button :value="7">近 7 天</el-radio-button>
-          <el-radio-button :value="30">近 30 天</el-radio-button>
-          <el-radio-button :value="90">近 90 天</el-radio-button>
+          <el-radio-button :value="7">{{ $t("近 7 天") }}</el-radio-button>
+          <el-radio-button :value="30">{{ $t("近 30 天") }}</el-radio-button>
+          <el-radio-button :value="90">{{ $t("近 90 天") }}</el-radio-button>
         </el-radio-group>
       </div>
     </div>
@@ -28,11 +28,11 @@
     <div class="kpi-grid">
       <div v-for="k in kpis" :key="k.key" class="kpi-card">
         <div class="kpi-top">
-          <span class="kpi-label">{{ k.label }}</span>
+          <span class="kpi-label">{{ $t(k.label) }}</span>
           <span class="kpi-dot" :style="{ background: k.color }"></span>
         </div>
         <div class="kpi-value">
-          <span v-if="k.prefix" class="kpi-affix">{{ k.prefix }}</span>{{ k.value }}<span v-if="k.suffix" class="kpi-affix">{{ k.suffix }}</span>
+          <span v-if="k.prefix" class="kpi-affix">{{ k.prefix }}</span>{{ k.value }}<span v-if="k.suffix" class="kpi-affix">{{ k.suffix ? ' ' + $t(k.suffix.trim()) : '' }}</span>
         </div>
         <div class="kpi-delta" :class="deltaClass(k)">
           <template v-if="isFinite(k.delta)">
@@ -40,7 +40,7 @@
             <span>{{ Math.abs(k.delta).toFixed(1) }}%</span>
           </template>
           <span v-else class="delta-none">—</span>
-          <span class="delta-hint">较上一周期</span>
+          <span class="delta-hint">{{ $t("较上一周期") }}</span>
         </div>
       </div>
     </div>
@@ -49,8 +49,8 @@
     <div class="chart-row">
       <section class="panel span-8">
         <header class="panel-head">
-          <h3>店铺表现</h3>
-          <span class="panel-hint">按销售额排序</span>
+          <h3>{{ $t("店铺表现") }}</h3>
+          <span class="panel-hint">{{ $t("按销售额排序") }}</span>
         </header>
         <div class="shop-list">
           <div v-for="(s, i) in shopStats" :key="s.id" class="shop-row">
@@ -58,10 +58,10 @@
             <div class="shop-meta">
               <div class="shop-name" :title="s.shopName">{{ s.shopName }}</div>
               <div class="shop-sub">
-                <span class="platform-chip" :style="{ color: s.color, background: s.colorSoft }">{{ s.platformLabel }}</span>
-                <span>{{ s.orders }} 单</span>
+                <span class="platform-chip" :style="{ color: s.color, background: s.colorSoft }">{{ $t(s.platformLabel) }}</span>
+                <span>{{ s.orders }} {{ $t("单") }}</span>
                 <span class="sep">·</span>
-                <span>客单 ¥{{ s.avgValue.toFixed(0) }}</span>
+                <span>{{ $t("客单 ¥") }}{{ s.avgValue.toFixed(0) }}</span>
               </div>
             </div>
             <div class="shop-bar">
@@ -81,7 +81,7 @@
 
       <section class="panel span-4">
         <header class="panel-head">
-          <h3>订单状态分布</h3>
+          <h3>{{ $t("订单状态分布") }}</h3>
         </header>
         <div class="donut-wrap">
           <svg class="donut" viewBox="0 0 160 160">
@@ -95,12 +95,12 @@
               />
             </g>
             <text x="80" y="76" text-anchor="middle" class="donut-num">{{ totalOrders }}</text>
-            <text x="80" y="97" text-anchor="middle" class="donut-cap">总订单</text>
+            <text x="80" y="97" text-anchor="middle" class="donut-cap">{{ $t("总订单") }}</text>
           </svg>
           <ul class="donut-legend">
             <li v-for="seg in statusSegments" :key="seg.key">
               <span class="dot" :style="{ background: seg.color }"></span>
-              <span class="lg-label">{{ seg.label }}</span>
+              <span class="lg-label">{{ $t(seg.label) }}</span>
               <span class="lg-val">{{ seg.count }}</span>
               <span class="lg-pct">{{ seg.percent }}%</span>
             </li>
@@ -114,8 +114,8 @@
       <section class="panel span-7">
         <header class="panel-head">
           <div>
-            <h3>订单趋势</h3>
-            <p class="panel-desc">{{ rangeDays }} 天内{{ platformScopeText }}合计</p>
+            <h3>{{ $t("订单趋势") }}</h3>
+            <p class="panel-desc">{{ rangeDays }} {{ $t("天内") }}{{ $t(platformScopeText) }}{{ $t("合计") }}</p>
           </div>
           <div class="metric-switch">
             <button
@@ -123,13 +123,13 @@
               class="metric-orders"
               :class="{ active: metric === 'orders' }"
               @click="metric = 'orders'"
-            ><span class="metric-dot"></span>订单量</button>
+            ><span class="metric-dot"></span>{{ $t("订单量") }}</button>
             <button
               type="button"
               class="metric-sales"
               :class="{ active: metric === 'sales' }"
               @click="metric = 'sales'"
-            ><span class="metric-dot"></span>销售额</button>
+            ><span class="metric-dot"></span>{{ $t("销售额") }}</button>
           </div>
         </header>
         <div class="chart-body">
@@ -146,13 +146,13 @@
                 :x1="CH.l" :y1="t.y" :x2="CH.w - CH.r" :y2="t.y"
                 stroke="#eef2f7" stroke-width="1"
               />
-              <text :x="CH.l - 10" :y="t.y + 4" text-anchor="end" class="axis-text">{{ t.label }}</text>
+              <text :x="CH.l - 10" :y="t.y + 4" text-anchor="end" class="axis-text">{{ $t(t.label) }}</text>
             </g>
             <!-- X 轴刻度 -->
             <text
               v-for="(t, i) in trendXLabels" :key="`gx-${i}`"
               :x="t.x" :y="CH.h - 8" text-anchor="middle" class="axis-text"
-            >{{ t.label }}</text>
+            >{{ $t(t.label) }}</text>
             <!-- 面积 + 折线 -->
             <path :d="trendAreaPath" fill="url(#trendFill)" />
             <path :d="trendLinePath" fill="none" :stroke="metricColor" stroke-width="2.5" stroke-linejoin="round" />
@@ -167,8 +167,8 @@
 
       <section class="panel span-5">
         <header class="panel-head">
-          <h3>收货地区 TOP 6</h3>
-          <span class="panel-hint">按订单数</span>
+          <h3>{{ $t("收货地区 TOP 6") }}</h3>
+          <span class="panel-hint">{{ $t("按订单数") }}</span>
         </header>
         <ul class="region-list">
           <li v-for="r in topRegions" :key="r.name">
@@ -187,8 +187,8 @@
     <div class="chart-row">
       <section class="panel span-7">
         <header class="panel-head">
-          <h3>各店铺订单趋势</h3>
-          <span class="panel-hint">{{ rangeDays }} 天</span>
+          <h3>{{ $t("各店铺订单趋势") }}</h3>
+          <span class="panel-hint">{{ rangeDays }} {{ $t("天") }}</span>
         </header>
         <div class="chart-body">
           <svg class="chart-svg" viewBox="0 0 760 260" preserveAspectRatio="xMidYMid meet">
@@ -197,12 +197,12 @@
                 :x1="CH.l" :y1="t.y" :x2="CH.w - CH.r" :y2="t.y"
                 stroke="#eef2f7" stroke-width="1"
               />
-              <text :x="CH.l - 10" :y="t.y + 4" text-anchor="end" class="axis-text">{{ t.label }}</text>
+              <text :x="CH.l - 10" :y="t.y + 4" text-anchor="end" class="axis-text">{{ $t(t.label) }}</text>
             </g>
             <text
               v-for="(t, i) in multiXLabels" :key="`mx-${i}`"
               :x="t.x" :y="CH.h - 8" text-anchor="middle" class="axis-text"
-            >{{ t.label }}</text>
+            >{{ $t(t.label) }}</text>
             <path
               v-for="s in multiSeries" :key="s.id"
               :d="s.path" fill="none" :stroke="s.color"
@@ -220,8 +220,8 @@
 
       <section class="panel span-5">
         <header class="panel-head">
-          <h3>客单价分布</h3>
-          <span class="panel-hint">按订单实付金额分档</span>
+          <h3>{{ $t("客单价分布") }}</h3>
+          <span class="panel-hint">{{ $t("按订单实付金额分档") }}</span>
         </header>
         <div class="price-chart">
           <div class="price-bars">
@@ -230,11 +230,11 @@
               <div class="price-track">
                 <div class="price-bar" :style="{ height: b.height + '%' }"></div>
               </div>
-              <span class="price-label">{{ b.label }}</span>
+              <span class="price-label">{{ $t(b.label) }}</span>
             </div>
           </div>
           <p class="price-note">
-            主价格带 <strong>{{ topPriceBand.label }}</strong>，占 {{ topPriceBand.share }}%
+            {{ $t("主价格带") }} <strong>{{ $t(topPriceBand.label) }}</strong>{{ $t("，占") }} {{ topPriceBand.share }}%
           </p>
         </div>
       </section>
@@ -243,6 +243,8 @@
 </template>
 
 <script setup lang="ts">
+import { locale } from '@/i18n';
+
 import { ref, computed } from 'vue'
 import { PLATFORM_LABELS, STATUS_LABELS } from '@/api/order'
 
@@ -473,8 +475,9 @@ const totalOrders = computed(() => totals.value.orders)
 const pctChange = (cur: number, prev: number) => (prev ? ((cur - prev) / prev) * 100 : NaN)
 
 const formatWan = (v: number) => {
-  if (v >= 10000) return `${(v / 10000).toFixed(1)}万`
-  return Math.round(v).toLocaleString('zh-CN')
+  if (locale.value === 'zh-CN' && v >= 10000) return `${(v / 10000).toFixed(1)}万`
+  if (locale.value !== 'zh-CN') return new Intl.NumberFormat(locale.value, { notation: 'compact', maximumFractionDigits: 1 }).format(v)
+  return Math.round(v).toLocaleString(locale.value)
 }
 
 const kpis = computed(() => {
@@ -489,7 +492,7 @@ const kpis = computed(() => {
     {
       key: 'orders',
       label: '订单总数',
-      value: cur.orders.toLocaleString('zh-CN'),
+      value: cur.orders.toLocaleString(locale.value),
       prefix: '',
       suffix: ' 单',
       color: '#3b82f6',

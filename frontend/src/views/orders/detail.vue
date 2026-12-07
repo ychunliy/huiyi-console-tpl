@@ -4,7 +4,7 @@
     <div class="detail-header">
       <el-button class="back-btn" @click="goBack">
         <el-icon><ArrowLeft /></el-icon>
-        返回列表
+        {{ $t("返回列表") }}
       </el-button>
     </div>
 
@@ -12,23 +12,23 @@
       <!-- 关键指标概览 -->
       <div class="summary-bar">
         <div class="summary-item">
-          <span class="summary-label">订单总额</span>
+          <span class="summary-label">{{ $t("订单总额") }}</span>
           <span class="summary-value">{{ formatAmount(order.total_amount, order.currency) }}</span>
         </div>
         <div class="summary-item">
-          <span class="summary-label">实付金额</span>
+          <span class="summary-label">{{ $t("实付金额") }}</span>
           <span class="summary-value is-primary">{{ formatAmount(order.paid_amount, order.currency) }}</span>
         </div>
         <div class="summary-item">
-          <span class="summary-label">退款金额</span>
+          <span class="summary-label">{{ $t("退款金额") }}</span>
           <span class="summary-value" :class="{ 'is-danger': Number(order.refund_amount) > 0 }">
             {{ formatAmount(order.refund_amount, order.currency) }}
           </span>
         </div>
         <div class="summary-item">
-          <span class="summary-label">商品件数</span>
+          <span class="summary-label">{{ $t("商品件数") }}</span>
           <span class="summary-value">
-            {{ order.item_count ?? '-' }}<em class="summary-unit">件 / {{ order.item_kind_count ?? '-' }} 种</em>
+            {{ order.item_count ?? '-' }}<em class="summary-unit">{{ $t("件 /") }} {{ order.item_kind_count ?? '-' }} {{ $t("种") }}</em>
           </span>
         </div>
       </div>
@@ -36,38 +36,38 @@
       <div class="card-grid">
         <!-- 基本信息 -->
         <section class="section-card span-2">
-          <header class="card-head"><i class="dot"></i>基本信息</header>
+          <header class="card-head"><i class="dot"></i>{{ $t("基本信息") }}</header>
           <div class="card-body">
             <div class="field-grid cols-3">
               <div class="field">
-                <span class="field-label">平台</span>
-                <span class="field-value">{{ PLATFORM_LABELS[order.platform] || order.platform || '-' }}</span>
+                <span class="field-label">{{ $t("平台") }}</span>
+                <span class="field-value">{{ $t(PLATFORM_LABELS[order.platform] || order.platform || '-' ) }}</span>
               </div>
               <div class="field">
-                <span class="field-label">店铺名称</span>
+                <span class="field-label">{{ $t("店铺名称") }}</span>
                 <span class="field-value">{{ order.shop_name || '-' }}</span>
               </div>
               <div class="field">
-                <span class="field-label">数据同步日期</span>
+                <span class="field-label">{{ $t("数据同步日期") }}</span>
                 <span class="field-value">{{ order.sync_date || '-' }}</span>
               </div>
               <div class="field">
-                <span class="field-label">订单号</span>
+                <span class="field-label">{{ $t("订单号") }}</span>
                 <span class="field-value">{{ order.order_no || '-' }}</span>
               </div>
               <div class="field">
-                <span class="field-label">线上订单号</span>
+                <span class="field-label">{{ $t("线上订单号") }}</span>
                 <span class="field-value">{{ order.online_order_no || '-' }}</span>
               </div>
               <div class="field">
-                <span class="field-label">归一化状态</span>
-                <span class="field-value">{{ STATUS_LABELS[order.status_code || ''] || order.status_code || '-' }}</span>
+                <span class="field-label">{{ $t("归一化状态") }}</span>
+                <span class="field-value">{{ $t(STATUS_LABELS[order.status_code || ''] || order.status_code || '-' ) }}</span>
               </div>
               <div class="field">
-                <span class="field-label">是否计入业绩</span>
+                <span class="field-label">{{ $t("是否计入业绩") }}</span>
                 <span class="field-value">
                   <el-tag :type="order.is_counted ? 'success' : 'info'" effect="plain" size="small">
-                    {{ order.is_counted ? '是' : '否' }}
+                    {{ order.is_counted ? $t("是") : $t("否") }}
                   </el-tag>
                 </span>
               </div>
@@ -77,27 +77,27 @@
 
         <!-- 时间进度 -->
         <section class="section-card">
-          <header class="card-head"><i class="dot"></i>时间进度</header>
+          <header class="card-head"><i class="dot"></i>{{ $t("时间进度") }}</header>
           <div class="card-body">
             <div class="timeline">
               <div class="timeline-item" :class="{ 'is-done': !!order.order_time }">
                 <span class="timeline-dot"></span>
                 <div class="timeline-body">
-                  <span class="timeline-label">下单</span>
+                  <span class="timeline-label">{{ $t("下单") }}</span>
                   <span class="timeline-time">{{ formatTime(order.order_time) }}</span>
                 </div>
               </div>
               <div class="timeline-item" :class="{ 'is-done': !!order.pay_time }">
                 <span class="timeline-dot"></span>
                 <div class="timeline-body">
-                  <span class="timeline-label">付款</span>
+                  <span class="timeline-label">{{ $t("付款") }}</span>
                   <span class="timeline-time">{{ formatTime(order.pay_time) }}</span>
                 </div>
               </div>
               <div class="timeline-item" :class="{ 'is-done': !!order.fulfill_time }">
                 <span class="timeline-dot"></span>
                 <div class="timeline-body">
-                  <span class="timeline-label">发货</span>
+                  <span class="timeline-label">{{ $t("发货") }}</span>
                   <span class="timeline-time">{{ formatTime(order.fulfill_time) }}</span>
                 </div>
               </div>
@@ -107,19 +107,19 @@
 
         <!-- 买家信息 -->
         <section class="section-card">
-          <header class="card-head"><i class="dot"></i>买家信息</header>
+          <header class="card-head"><i class="dot"></i>{{ $t("买家信息") }}</header>
           <div class="card-body">
             <div class="field-grid cols-1">
               <div class="field">
-                <span class="field-label">客户 / 收件人</span>
+                <span class="field-label">{{ $t("客户 / 收件人") }}</span>
                 <span class="field-value">{{ order.buyer_name || '-' }}</span>
               </div>
               <div class="field">
-                <span class="field-label">买家账号</span>
+                <span class="field-label">{{ $t("买家账号") }}</span>
                 <span class="field-value">{{ order.buyer_account || '-' }}</span>
               </div>
               <div class="field">
-                <span class="field-label">省份</span>
+                <span class="field-label">{{ $t("省份") }}</span>
                 <span class="field-value">{{ order.province || '-' }}</span>
               </div>
             </div>
@@ -128,31 +128,31 @@
 
         <!-- 金额明细 -->
         <section class="section-card">
-          <header class="card-head"><i class="dot"></i>金额明细</header>
+          <header class="card-head"><i class="dot"></i>{{ $t("金额明细") }}</header>
           <div class="card-body">
             <div class="field-grid cols-2">
               <div class="field">
-                <span class="field-label">币种</span>
+                <span class="field-label">{{ $t("币种") }}</span>
                 <span class="field-value">{{ order.currency || '-' }}</span>
               </div>
               <div class="field">
-                <span class="field-label">订单总额</span>
+                <span class="field-label">{{ $t("订单总额") }}</span>
                 <span class="field-value amount">{{ formatAmount(order.total_amount, order.currency) }}</span>
               </div>
               <div class="field">
-                <span class="field-label">实付金额</span>
+                <span class="field-label">{{ $t("实付金额") }}</span>
                 <span class="field-value amount">{{ formatAmount(order.paid_amount, order.currency) }}</span>
               </div>
               <div class="field">
-                <span class="field-label">运费</span>
+                <span class="field-label">{{ $t("运费") }}</span>
                 <span class="field-value">{{ formatAmount(order.freight_amount, order.currency) }}</span>
               </div>
               <div class="field">
-                <span class="field-label">折扣</span>
+                <span class="field-label">{{ $t("折扣") }}</span>
                 <span class="field-value">{{ formatAmount(order.discount_amount, order.currency) }}</span>
               </div>
               <div class="field">
-                <span class="field-label">退款金额</span>
+                <span class="field-label">{{ $t("退款金额") }}</span>
                 <span class="field-value amount" :class="{ refund: Number(order.refund_amount) > 0 }">
                   {{ formatAmount(order.refund_amount, order.currency) }}
                 </span>
@@ -163,21 +163,21 @@
 
         <!-- 物流信息 -->
         <section class="section-card">
-          <header class="card-head"><i class="dot"></i>物流信息</header>
+          <header class="card-head"><i class="dot"></i>{{ $t("物流信息") }}</header>
           <div class="card-body">
             <div class="field-grid cols-1">
               <div class="field">
-                <span class="field-label">物流单号</span>
+                <span class="field-label">{{ $t("物流单号") }}</span>
                 <span class="field-value">{{ order.logistics_no || '-' }}</span>
               </div>
               <div class="field">
-                <span class="field-label">物流公司</span>
+                <span class="field-label">{{ $t("物流公司") }}</span>
                 <span class="field-value">{{ order.logistics_company || '-' }}</span>
               </div>
               <div class="field">
-                <span class="field-label">商品件数</span>
+                <span class="field-label">{{ $t("商品件数") }}</span>
                 <span class="field-value">
-                  {{ order.item_count ?? '-' }} 件（{{ order.item_kind_count ?? '-' }} 种）
+                  {{ order.item_count ?? '-' }} {{ $t("件（") }}{{ order.item_kind_count ?? '-' }} {{ $t("种）") }}
                 </span>
               </div>
             </div>
@@ -186,7 +186,7 @@
 
         <!-- 备注 -->
         <section class="section-card span-2" v-if="order.remark">
-          <header class="card-head"><i class="dot"></i>备注</header>
+          <header class="card-head"><i class="dot"></i>{{ $t("备注") }}</header>
           <div class="card-body">
             <p class="remark-text">{{ order.remark }}</p>
           </div>
@@ -195,7 +195,7 @@
         <!-- 商品明细 -->
         <section class="section-card span-2" v-if="items.length">
           <header class="card-head">
-            <i class="dot"></i>商品明细<em class="count">共 {{ items.length }} 条</em>
+            <i class="dot"></i>{{ $t("商品明细") }}<em class="count">{{ $t("共") }} {{ items.length }} {{ $t("条") }}</em>
           </header>
           <div class="card-body">
             <el-table :data="items" border stripe style="width: 100%">
@@ -203,7 +203,7 @@
                 v-for="col in itemColumns"
                 :key="col"
                 :prop="col"
-                :label="col"
+                :label="$t(col)"
                 min-width="120"
                 show-overflow-tooltip
               >
@@ -215,13 +215,13 @@
 
         <!-- 平台原始数据 -->
         <section class="section-card span-2">
-          <header class="card-head"><i class="dot"></i>平台原始数据<em class="count">共 {{ platformOrderEntries.length }} 个字段</em></header>
+          <header class="card-head"><i class="dot"></i>{{ $t("平台原始数据") }}<em class="count">{{ $t("共") }} {{ platformOrderEntries.length }} {{ $t("个字段") }}</em></header>
           <div class="card-body">
             <el-collapse>
-              <el-collapse-item :title="`展开查看原始字段（来自 ${order.raw_data?.source || order.platform}）`">
+              <el-collapse-item :title="$t('展开查看原始字段（来自 {p0}）', {p0: order.raw_data?.source || order.platform})">
                 <el-table :data="platformOrderEntries" border stripe style="width: 100%">
-                  <el-table-column prop="key" label="字段" width="240" show-overflow-tooltip />
-                  <el-table-column prop="value" label="值" min-width="300" show-overflow-tooltip>
+                  <el-table-column prop="key" :label='$t("字段")' width="240" show-overflow-tooltip />
+                  <el-table-column prop="value" :label='$t("值")' min-width="300" show-overflow-tooltip>
                     <template #default="{ row }">{{ displayValue(row.value) }}</template>
                   </el-table-column>
                 </el-table>
@@ -232,13 +232,15 @@
       </div>
     </div>
 
-    <el-empty v-else-if="!loading" description="订单不存在或已被删除">
-      <el-button type="primary" @click="goBack">返回列表</el-button>
+    <el-empty v-else-if="!loading" :description='$t("订单不存在或已被删除")'>
+      <el-button type="primary" @click="goBack">{{ $t("返回列表") }}</el-button>
     </el-empty>
   </div>
 </template>
 
 <script lang="ts" setup>
+
+
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft } from '@element-plus/icons-vue'

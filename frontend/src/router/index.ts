@@ -1,5 +1,7 @@
 // src/router/index.ts
 import { createRouter, createWebHistory } from 'vue-router'
+import { watch } from 'vue'
+import { locale, t } from '@/i18n'
 import Layout from '@/layout/index.vue'
 import { hasModule, landingPath, refreshAccess, modulePaths } from '@/utils/access'
 
@@ -140,7 +142,7 @@ const SITE_NAME = '广州集客电子业务管理平台'
 // 全局守卫
 router.beforeEach(async (to, _from, next) => {
   const pageTitle = to.meta?.title as string
-  document.title = pageTitle ? `${pageTitle} - ${SITE_NAME}` : SITE_NAME
+  document.title = pageTitle ? `${t(pageTitle)} - ${t(SITE_NAME)}` : t(SITE_NAME)
 
   const token = localStorage.getItem('token')
   const isAuthenticated = !!token
@@ -166,4 +168,8 @@ router.beforeEach(async (to, _from, next) => {
   }
 })
 
+watch([locale, router.currentRoute], () => {
+  const title = router.currentRoute.value.meta.title as string
+  document.title = title ? t(title) + ' - ' + t(SITE_NAME) : t(SITE_NAME)
+})
 export default router

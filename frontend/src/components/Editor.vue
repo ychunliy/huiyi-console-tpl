@@ -20,6 +20,8 @@
 </template>
 
 <script setup lang="ts">
+import { t, locale, type Locale } from '@/i18n'
+import { syncEditorLanguage } from '@/i18n/editor'
 import '@wangeditor/editor/dist/css/style.css' // 引入 css
 import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
@@ -68,9 +70,10 @@ onBeforeUnmount(() => {
 
 // 编辑器配置
 const mode = 'default' // 或 'simple' 简约模式
+watch(locale, value => syncEditorLanguage(value as Locale), { immediate: true })
 const toolbarConfig = {}
 const editorConfig = {
-  placeholder: '请输入内容...',
+  placeholder: t("请输入内容..."),
   MENU_CONF: {
     // 这里可以配置上传图片等
     uploadImage: {

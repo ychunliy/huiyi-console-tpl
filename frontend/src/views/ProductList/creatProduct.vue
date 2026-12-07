@@ -2,305 +2,305 @@
   <div class="create-product" v-loading="loading">
 
     <div class="form-section">
-      <div class="section-title">基础资料</div>
+      <div class="section-title">{{ $t("基础资料") }}</div>
 
       <div class="product-info">
         <div class="info-item">
           <div class="item-label must">SKU</div>
           <div class="item-input">
-            <el-input v-model="formData.sku" placeholder="请输入SKU" />
+            <el-input v-model="formData.sku" :placeholder='$t("请输入SKU")' />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">产品编号</div>
+          <div class="item-label">{{ $t("产品编号") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.productCode" placeholder="请输入产品编号" />
+            <el-input v-model="formData.productCode" :placeholder='$t("请输入产品编号")' />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">系列</div>
+          <div class="item-label">{{ $t("系列") }}</div>
           <div class="item-input">
-            <el-select v-model="formData.series" placeholder="请选择系列" clearable>
+            <el-select v-model="formData.series" :placeholder='$t("请选择系列")' clearable>
               <el-option v-for="s in seriesOptions" :key="s" :label="s" :value="s" />
             </el-select>
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">系列编号</div>
+          <div class="item-label">{{ $t("系列编号") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.seriesCode" placeholder="请输入系列编号" />
+            <el-input v-model="formData.seriesCode" :placeholder='$t("请输入系列编号")' />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">产品状态</div>
+          <div class="item-label">{{ $t("产品状态") }}</div>
           <div class="item-input">
-            <el-select v-model="formData.productStatus" placeholder="请选择产品状态">
-              <el-option label="在线产品" value="在线产品" />
-              <el-option label="未在线产品" value="未在线产品" />
-              <el-option label="清货待下架" value="清货待下架" />
-              <el-option label="强制淘汰" value="强制淘汰" />
-              <el-option label="可定制" value="可定制" />
+            <el-select v-model="formData.productStatus" :placeholder='$t("请选择产品状态")'>
+              <el-option :label='$t("在线产品")' value="在线产品" />
+              <el-option :label='$t("未在线产品")' value="未在线产品" />
+              <el-option :label='$t("清货待下架")' value="清货待下架" />
+              <el-option :label='$t("强制淘汰")' value="强制淘汰" />
+              <el-option :label='$t("可定制")' value="可定制" />
             </el-select>
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">EAN码</div>
+          <div class="item-label">{{ $t("EAN码") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.eanCode" placeholder="请输入EAN码" />
+            <el-input v-model="formData.eanCode" :placeholder='$t("请输入EAN码")' />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">美国条形码编号</div>
+          <div class="item-label">{{ $t("美国条形码编号") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.usBarcode" placeholder="请输入美国条形码编号" />
+            <el-input v-model="formData.usBarcode" :placeholder='$t("请输入美国条形码编号")' />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">海关编码</div>
+          <div class="item-label">{{ $t("海关编码") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.hsCode" placeholder="请输入海关编码" />
+            <el-input v-model="formData.hsCode" :placeholder='$t("请输入海关编码")' />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label must">产品名称</div>
+          <div class="item-label must">{{ $t("产品名称") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.productName" placeholder="请输入产品名称" />
+            <el-input v-model="formData.productName" :placeholder='$t("请输入产品名称")' />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">英文产品名称</div>
+          <div class="item-label">{{ $t("英文产品名称") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.englishName" placeholder="请输入英文产品名称" />
+            <el-input v-model="formData.englishName" :placeholder='$t("请输入英文产品名称")' />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">产品包装英文名称</div>
+          <div class="item-label">{{ $t("产品包装英文名称") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.packageEnglishName" placeholder="请输入产品包装英文名称" />
+            <el-input v-model="formData.packageEnglishName" :placeholder='$t("请输入产品包装英文名称")' />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">型号</div>
+          <div class="item-label">{{ $t("型号") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.model" placeholder="请输入型号" />
+            <el-input v-model="formData.model" :placeholder='$t("请输入型号")' />
           </div>
         </div>
       </div>
     </div>
 
     <div class="form-section">
-      <div class="section-title">价格信息</div>
+      <div class="section-title">{{ $t("价格信息") }}</div>
 
       <div class="product-info">
         <div class="info-item">
-          <div class="item-label">中国零售价</div>
+          <div class="item-label">{{ $t("中国零售价") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.chinaRetailPrice" placeholder="请输入中国零售价" />
+            <el-input v-model="formData.chinaRetailPrice" :placeholder='$t("请输入中国零售价")' />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">美国（USD）</div>
+          <div class="item-label">{{ $t("美国（USD）") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.usdPrice" placeholder="请输入美国价格" type="number" />
+            <el-input v-model="formData.usdPrice" :placeholder='$t("请输入美国价格")' type="number" />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">欧洲（€）</div>
+          <div class="item-label">{{ $t("欧洲（€）") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.eurPrice" placeholder="请输入欧洲价格" type="number" />
+            <el-input v-model="formData.eurPrice" :placeholder='$t("请输入欧洲价格")' type="number" />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">成本（1）</div>
+          <div class="item-label">{{ $t("成本（1）") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.cost1" placeholder="请输入成本（1）" />
+            <el-input v-model="formData.cost1" :placeholder='$t("请输入成本（1）")' />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">建议销售价</div>
+          <div class="item-label">{{ $t("建议销售价") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.suggestedPrice" placeholder="请输入建议销售价" />
+            <el-input v-model="formData.suggestedPrice" :placeholder='$t("请输入建议销售价")' />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">海外竞对参考价-美（quadlock）</div>
+          <div class="item-label">{{ $t("海外竞对参考价-美（quadlock）") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.competitorPriceQl" placeholder="请输入竞对参考价" />
+            <el-input v-model="formData.competitorPriceQl" :placeholder='$t("请输入竞对参考价")' />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">海外竞对参考价-美（sp）</div>
+          <div class="item-label">{{ $t("海外竞对参考价-美（sp）") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.competitorPriceSp" placeholder="请输入竞对参考价" />
+            <el-input v-model="formData.competitorPriceSp" :placeholder='$t("请输入竞对参考价")' />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">成本</div>
+          <div class="item-label">{{ $t("成本") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.cost" placeholder="请输入成本" />
+            <el-input v-model="formData.cost" :placeholder='$t("请输入成本")' />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">建议销售价（1）</div>
+          <div class="item-label">{{ $t("建议销售价（1）") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.suggestedPrice1" placeholder="请输入建议销售价（1）" />
+            <el-input v-model="formData.suggestedPrice1" :placeholder='$t("请输入建议销售价（1）")' />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">海外竞对参考价-美：ql</div>
+          <div class="item-label">{{ $t("海外竞对参考价-美：ql") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.competitorPriceQlNum" placeholder="请输入ql竞对参考价" type="number" />
+            <el-input v-model="formData.competitorPriceQlNum" :placeholder='$t("请输入ql竞对参考价")' type="number" />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">海外竞对参考价-美：SP</div>
+          <div class="item-label">{{ $t("海外竞对参考价-美：SP") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.competitorPriceSpNum" placeholder="请输入SP竞对参考价" type="number" />
+            <el-input v-model="formData.competitorPriceSpNum" :placeholder='$t("请输入SP竞对参考价")' type="number" />
           </div>
         </div>
       </div>
     </div>
 
     <div class="form-section">
-      <div class="section-title">规格参数</div>
+      <div class="section-title">{{ $t("规格参数") }}</div>
 
       <div class="product-info">
         <div class="info-item">
-          <div class="item-label">适配车型</div>
+          <div class="item-label">{{ $t("适配车型") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.compatibleVehicles" placeholder="请输入适配车型" />
+            <el-input v-model="formData.compatibleVehicles" :placeholder='$t("请输入适配车型")' />
           </div>
         </div>
         <div class="info-item info-item--full">
-          <div class="item-label">产品卖点</div>
+          <div class="item-label">{{ $t("产品卖点") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.sellingPoints" type="textarea" :rows="3" placeholder="请输入产品卖点" />
+            <el-input v-model="formData.sellingPoints" type="textarea" :rows="3" :placeholder='$t("请输入产品卖点")' />
           </div>
         </div>
         <div class="info-item info-item--full">
-          <div class="item-label">规格参数</div>
+          <div class="item-label">{{ $t("规格参数") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.specs" type="textarea" :rows="3" placeholder="请输入规格参数" />
+            <el-input v-model="formData.specs" type="textarea" :rows="3" :placeholder='$t("请输入规格参数")' />
           </div>
         </div>
         <div class="info-item info-item--full">
-          <div class="item-label">标准配置（改进后需要修改）</div>
+          <div class="item-label">{{ $t("标准配置（改进后需要修改）") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.standardConfig" type="textarea" :rows="3" placeholder="请输入标准配置" />
+            <el-input v-model="formData.standardConfig" type="textarea" :rows="3" :placeholder='$t("请输入标准配置")' />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">生产工艺</div>
+          <div class="item-label">{{ $t("生产工艺") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.productionProcess" placeholder="请输入生产工艺" />
+            <el-input v-model="formData.productionProcess" :placeholder='$t("请输入生产工艺")' />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">材料</div>
+          <div class="item-label">{{ $t("材料") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.material" placeholder="请输入材料" />
+            <el-input v-model="formData.material" :placeholder='$t("请输入材料")' />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">颜色</div>
+          <div class="item-label">{{ $t("颜色") }}</div>
           <div class="item-input">
-            <el-select v-model="formData.color" placeholder="请选择或输入颜色" clearable filterable allow-create>
-              <el-option v-for="c in colorOptions" :key="c" :label="c" :value="c" />
+            <el-select v-model="formData.color" :placeholder='$t("请选择或输入颜色")' clearable filterable allow-create>
+              <el-option v-for="c in colorOptions" :key="c" :label="$t(c)" :value="c" />
             </el-select>
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">产品净重（KG）</div>
+          <div class="item-label">{{ $t("产品净重（KG）") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.netWeight" placeholder="请输入产品净重" type="number" />
+            <el-input v-model="formData.netWeight" :placeholder='$t("请输入产品净重")' type="number" />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">毛重（KG）（包含产品，包装）</div>
+          <div class="item-label">{{ $t("毛重（KG）（包含产品，包装）") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.grossWeight" placeholder="请输入毛重" type="number" />
+            <el-input v-model="formData.grossWeight" :placeholder='$t("请输入毛重")' type="number" />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">整箱毛重（KG）</div>
+          <div class="item-label">{{ $t("整箱毛重（KG）") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.wholeBoxWeight" placeholder="请输入整箱毛重" type="number" />
+            <el-input v-model="formData.wholeBoxWeight" :placeholder='$t("请输入整箱毛重")' type="number" />
           </div>
         </div>
       </div>
     </div>
 
     <div class="form-section">
-      <div class="section-title">包装信息</div>
+      <div class="section-title">{{ $t("包装信息") }}</div>
 
       <div class="product-info">
         <div class="info-item">
-          <div class="item-label">包装规格（MM）</div>
+          <div class="item-label">{{ $t("包装规格（MM）") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.packagingSize" placeholder="请输入包装规格" />
+            <el-input v-model="formData.packagingSize" :placeholder='$t("请输入包装规格")' />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">内小箱规格（MM）</div>
+          <div class="item-label">{{ $t("内小箱规格（MM）") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.innerBoxSize" placeholder="请输入内小箱规格" />
+            <el-input v-model="formData.innerBoxSize" :placeholder='$t("请输入内小箱规格")' />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">外大箱规格（MM）</div>
+          <div class="item-label">{{ $t("外大箱规格（MM）") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.outerBoxSize" placeholder="请输入外大箱规格" />
+            <el-input v-model="formData.outerBoxSize" :placeholder='$t("请输入外大箱规格")' />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">内箱装箱数量</div>
+          <div class="item-label">{{ $t("内箱装箱数量") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.innerBoxQty" placeholder="请输入内箱装箱数量" />
+            <el-input v-model="formData.innerBoxQty" :placeholder='$t("请输入内箱装箱数量")' />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">外箱装箱数量</div>
+          <div class="item-label">{{ $t("外箱装箱数量") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.outerBoxQty" placeholder="请输入外箱装箱数量" type="number" />
+            <el-input v-model="formData.outerBoxQty" :placeholder='$t("请输入外箱装箱数量")' type="number" />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">装箱数量</div>
+          <div class="item-label">{{ $t("装箱数量") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.packingQty" placeholder="请输入装箱数量" type="number" />
+            <el-input v-model="formData.packingQty" :placeholder='$t("请输入装箱数量")' type="number" />
           </div>
         </div>
         <div class="info-item">
           <div class="item-label">MOQ</div>
           <div class="item-input">
-            <el-input v-model="formData.moq" placeholder="请输入MOQ" type="number" />
+            <el-input v-model="formData.moq" :placeholder='$t("请输入MOQ")' type="number" />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">内箱SKU代码（ICS）</div>
+          <div class="item-label">{{ $t("内箱SKU代码（ICS）") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.innerBoxSku" placeholder="请输入内箱SKU代码" />
+            <el-input v-model="formData.innerBoxSku" :placeholder='$t("请输入内箱SKU代码")' />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">外箱SKU代码(MCS)</div>
+          <div class="item-label">{{ $t("外箱SKU代码(MCS)") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.outerBoxSku" placeholder="请输入外箱SKU代码" />
+            <el-input v-model="formData.outerBoxSku" :placeholder='$t("请输入外箱SKU代码")' />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">内纸箱条形码（ICB）</div>
+          <div class="item-label">{{ $t("内纸箱条形码（ICB）") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.innerBarcode" placeholder="请输入内纸箱条形码" />
+            <el-input v-model="formData.innerBarcode" :placeholder='$t("请输入内纸箱条形码")' />
           </div>
         </div>
         <div class="info-item">
-          <div class="item-label">产品供应中</div>
+          <div class="item-label">{{ $t("产品供应中") }}</div>
           <div class="item-input">
-            <el-select v-model="formData.productSupplying" placeholder="请选择供应状态" clearable>
-              <el-option label="供应中" value="供应中" />
-              <el-option label="停产" value="停产" />
-              <el-option label="待上市" value="待上市" />
+            <el-select v-model="formData.productSupplying" :placeholder='$t("请选择供应状态")' clearable>
+              <el-option :label='$t("供应中")' value="供应中" />
+              <el-option :label='$t("停产")' value="停产" />
+              <el-option :label='$t("待上市")' value="待上市" />
             </el-select>
           </div>
         </div>
@@ -308,32 +308,32 @@
     </div>
 
     <div class="form-section">
-      <div class="section-title">备注</div>
+      <div class="section-title">{{ $t("备注") }}</div>
 
       <div class="product-info">
         <div class="info-item info-item--full">
-          <div class="item-label">备注（2）</div>
+          <div class="item-label">{{ $t("备注（2）") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.remark2" type="textarea" :rows="3" placeholder="请输入备注（2）" />
+            <el-input v-model="formData.remark2" type="textarea" :rows="3" :placeholder='$t("请输入备注（2）")' />
           </div>
         </div>
         <div class="info-item info-item--full">
-          <div class="item-label">备注</div>
+          <div class="item-label">{{ $t("备注") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.remark" type="textarea" :rows="3" placeholder="请输入备注" />
+            <el-input v-model="formData.remark" type="textarea" :rows="3" :placeholder='$t("请输入备注")' />
           </div>
         </div>
         <div class="info-item info-item--full">
-          <div class="item-label">备注（1）</div>
+          <div class="item-label">{{ $t("备注（1）") }}</div>
           <div class="item-input">
-            <el-input v-model="formData.remark1" type="textarea" :rows="3" placeholder="请输入备注（1）" />
+            <el-input v-model="formData.remark1" type="textarea" :rows="3" :placeholder='$t("请输入备注（1）")' />
           </div>
         </div>
       </div>
     </div>
 
     <div class="form-section">
-      <div class="section-title">产品图片</div>
+      <div class="section-title">{{ $t("产品图片") }}</div>
 
       <div class="extra-tabs">
         <div class="extra-tabs-nav">
@@ -344,7 +344,7 @@
             :class="{ active: activeImageTab === tab.key }"
             @click="activeImageTab = tab.key"
           >
-            {{ tab.label }}
+            {{ $t(tab.label) }}
           </div>
         </div>
 
@@ -358,7 +358,7 @@
             multiple
           >
             <el-button type="primary">
-              <el-icon style="margin-right: 4px;"><Plus /></el-icon>上传产品图片
+              <el-icon style="margin-right: 4px;"><Plus /></el-icon>{{ $t("上传产品图片") }}
             </el-button>
           </el-upload>
           <div v-if="productImages.length > 0" class="extra-image-list">
@@ -367,7 +367,7 @@
               <el-icon class="extra-image-remove" @click="removeProductImage(idx)"><Close /></el-icon>
             </div>
           </div>
-          <div v-else class="upload-tip">暂未上传产品图片</div>
+          <div v-else class="upload-tip">{{ $t("暂未上传产品图片") }}</div>
         </div>
 
         <div v-if="activeImageTab === 'brand'" class="extra-tab-content">
@@ -380,7 +380,7 @@
             multiple
           >
             <el-button type="primary">
-              <el-icon style="margin-right: 4px;"><Plus /></el-icon>上传品牌包装图片
+              <el-icon style="margin-right: 4px;"><Plus /></el-icon>{{ $t("上传品牌包装图片") }}
             </el-button>
           </el-upload>
           <div v-if="brandImages.length > 0" class="extra-image-list">
@@ -389,19 +389,21 @@
               <el-icon class="extra-image-remove" @click="removeBrandImage(idx)"><Close /></el-icon>
             </div>
           </div>
-          <div v-else class="upload-tip">暂未上传品牌包装图片</div>
+          <div v-else class="upload-tip">{{ $t("暂未上传品牌包装图片") }}</div>
         </div>
       </div>
     </div>
 
     <div class="product-actions">
-      <el-button type="primary" :loading="isSubmitting" @click="handleSubmit">保存产品</el-button>
-      <el-button @click="router.push('/products')">取消</el-button>
+      <el-button type="primary" :loading="isSubmitting" @click="handleSubmit">{{ $t("保存产品") }}</el-button>
+      <el-button @click="router.push('/products')">{{ $t("取消") }}</el-button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { t } from '@/i18n';
+
 import { ref, reactive, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -448,11 +450,11 @@ const uploadBrandRef = ref()
 const beforeImageUpload = (file: File) => {
   const allowedTypes = ['image/jpeg', 'image/png', 'image/webp']
   if (!allowedTypes.includes(file.type)) {
-    ElMessage.error('仅支持 jpg/png/webp 格式的图片')
+    ElMessage.error(t("仅支持 jpg/png/webp 格式的图片"))
     return false
   }
   if (file.size > 5 * 1024 * 1024) {
-    ElMessage.error('图片大小不能超过 5MB')
+    ElMessage.error(t("图片大小不能超过 5MB"))
     return false
   }
   return true
@@ -473,12 +475,12 @@ const handleProductUpload = async (options: any) => {
     const res = await request.post('/api/upload/image', fd)
     if (res.data.code === 200 && res.data.data && res.data.data.url) {
       productImages.value.push(res.data.data.url)
-      ElMessage.success('图片上传成功')
+      ElMessage.success(t("图片上传成功"))
     } else {
-      ElMessage.error(res.data.message || '图片上传失败')
+      ElMessage.error(res.data.message || t("图片上传失败"))
     }
   } catch {
-    ElMessage.error('图片上传失败，请检查后端服务')
+    ElMessage.error(t("图片上传失败，请检查后端服务"))
   }
 }
 
@@ -491,12 +493,12 @@ const handleBrandUpload = async (options: any) => {
     const res = await request.post('/api/upload/image', fd)
     if (res.data.code === 200 && res.data.data && res.data.data.url) {
       brandImages.value.push(res.data.data.url)
-      ElMessage.success('图片上传成功')
+      ElMessage.success(t("图片上传成功"))
     } else {
-      ElMessage.error(res.data.message || '图片上传失败')
+      ElMessage.error(res.data.message || t("图片上传失败"))
     }
   } catch {
-    ElMessage.error('图片上传失败，请检查后端服务')
+    ElMessage.error(t("图片上传失败，请检查后端服务"))
   }
 }
 
@@ -595,7 +597,7 @@ const fetchProductDetail = async () => {
     }
   } catch (error) {
     if ((error as any).code !== 'ERR_CANCELED') {
-      ElMessage.error('获取产品详情失败')
+      ElMessage.error(t("获取产品详情失败"))
     }
   } finally {
     loading.value = false
@@ -618,11 +620,11 @@ const handleSubmit = async () => {
   if (isSubmitting.value) return
 
   if (!formData.productName) {
-    ElMessage.error('请输入产品名称')
+    ElMessage.error(t("请输入产品名称"))
     return
   }
   if (!formData.sku) {
-    ElMessage.error('请输入SKU')
+    ElMessage.error(t("请输入SKU"))
     return
   }
 
@@ -694,17 +696,17 @@ const handleSubmit = async () => {
     }
 
     if (response && response.data && response.data.code === 200) {
-      ElMessage.success('保存成功！')
+      ElMessage.success(t("保存成功！"))
       router.push('/products')
     } else {
-      ElMessage.error('保存失败，响应异常')
+      ElMessage.error(t("保存失败，响应异常"))
     }
   } catch (error) {
     console.error(error)
     if ((error as any).code === 'ECONNABORTED') {
-      ElMessage.error('请求超时，请稍后重试')
+      ElMessage.error(t("请求超时，请稍后重试"))
     } else {
-      ElMessage.error('保存失败，请检查后端服务')
+      ElMessage.error(t("保存失败，请检查后端服务"))
     }
   } finally {
     isSubmitting.value = false

@@ -1,25 +1,25 @@
-﻿<template>
+<template>
   <div class="login-container">
     <div class="login-card">
       <div class="login-left">
         <div class="left-content">
           <div class="left-logo">
-            <img src="../../assets/huiyi-logo.webp" alt="广州集客电子科技有限公司 logo" />
+            <img src="../../assets/huiyi-logo.webp" :alt='$t("广州集客电子科技有限公司 logo")' />
           </div>
-          <h2 class="left-title">广州集客电子<span class="title-dot">·</span>业务管理平台</h2>
-          <p class="left-desc">产品 · 订单 · 物流，一站式协同管理</p>
+          <h2 class="left-title">{{ $t("广州集客电子") }}<span class="title-dot">·</span>{{ $t("业务管理平台") }}</h2>
+          <p class="left-desc">{{ $t("产品 · 订单 · 物流，一站式协同管理") }}</p>
         </div>
         <p class="left-footer">
-          © 2026 广州集客电子科技有限公司<br />
-          <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">粤ICP备2026175553号-1</a>
+          {{ $t("© 2026 广州集客电子科技有限公司") }}<br />
+          <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">{{ $t("粤ICP备2026175553号-1") }}</a>
         </p>
       </div>
 
       <div class="login-right">
         <div class="right-content">
-          <h3 class="right-title">欢迎登录</h3>
-          <p class="right-subtitle">请使用您的账号登录管理系统</p>
-          <el-alert v-if="route.query.reason === 'expired'" title="登录已失效，请重新登录" type="warning" :closable="false" show-icon style="margin-bottom: 18px" />
+          <h3 class="right-title">{{ $t("欢迎登录") }}</h3>
+          <p class="right-subtitle">{{ $t("请使用您的账号登录管理系统") }}</p>
+          <el-alert v-if="route.query.reason === 'expired'" :title='$t("登录已失效，请重新登录")' type="warning" :closable="false" show-icon style="margin-bottom: 18px" />
           <el-form
             ref="formRef"
             :model="loginForm"
@@ -30,7 +30,7 @@
             <el-form-item prop="username">
               <el-input
                 v-model="loginForm.username"
-                placeholder="请输入用户名或邮箱"
+                :placeholder='$t("请输入用户名或邮箱")'
                 :prefix-icon="User"
                 size="large"
               />
@@ -39,7 +39,7 @@
               <el-input
                 v-model="loginForm.password"
                 type="password"
-                placeholder="请输入密码"
+                :placeholder='$t("请输入密码")'
                 :prefix-icon="Lock"
                 size="large"
                 show-password
@@ -53,7 +53,7 @@
                 class="login-btn"
                 @click="handleLogin"
               >
-                {{ isLoading ? '登录中...' : '登 录' }}
+                {{ isLoading ? $t("登录中...") : $t("登 录") }}
               </el-button>
             </el-form-item>
           </el-form>
@@ -64,6 +64,8 @@
 </template>
 
 <script setup lang="ts">
+import { t } from '@/i18n';
+
 import { ref, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -82,10 +84,10 @@ const loginForm = reactive({
 
 const loginRules = {
   username: [
-    { required: true, message: '请输入用户名或邮箱', trigger: 'blur' }
+    { required: true, get message() { return t("请输入用户名或邮箱") }, trigger: 'blur' }
   ],
   password: [
-    { required: true, message: '请输入密码', trigger: 'blur' }
+    { required: true, get message() { return t("请输入密码") }, trigger: 'blur' }
   ]
 }
 
@@ -114,28 +116,28 @@ const handleLogin = async () => {
         department_name: user.department_name || ''
       }
       localStorage.setItem('userInfo', JSON.stringify(userInfo))
-      ElMessage.success('登录成功！')
+      ElMessage.success(t("登录成功！"))
       router.push('/')
     } else {
-      ElMessage.error(res.data?.message || '登录失败，用户名/邮箱或密码错误')
+      ElMessage.error(res.data?.message || t("登录失败，用户名/邮箱或密码错误"))
     }
   } catch (error: any) {
     console.error('登录请求出错：', error)
     if (error.code === 'ERR_NETWORK') {
-      ElMessage.error('网络连接失败，请检查后端服务是否启动')
+      ElMessage.error(t("网络连接失败，请检查后端服务是否启动"))
     } else if (error.response) {
       const status = error.response.status
       if (status === 401) {
-        ElMessage.error('用户名/邮箱或密码错误')
+        ElMessage.error(t("用户名/邮箱或密码错误"))
       } else if (status === 404) {
-        ElMessage.error('登录接口不存在，请检查后端配置')
+        ElMessage.error(t("登录接口不存在，请检查后端配置"))
       } else {
-        ElMessage.error(`服务器错误 (${status})，请稍后重试`)
+        ElMessage.error(t("服务器错误 ({p0})，请稍后重试", {p0: status}))
       }
     } else if (error.code === 'ECONNABORTED') {
-      ElMessage.error('请求超时，请检查网络连接')
+      ElMessage.error(t("请求超时，请检查网络连接"))
     } else {
-      ElMessage.error('登录失败，请检查用户名/邮箱和密码')
+      ElMessage.error(t("登录失败，请检查用户名/邮箱和密码"))
     }
   } finally {
     isLoading.value = false
@@ -317,6 +319,7 @@ $line: #e2e8f0;
 .login-right {
   flex: 1;
   min-width: 0;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;

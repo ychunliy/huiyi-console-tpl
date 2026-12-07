@@ -2,27 +2,27 @@
   <div class="container">
     <div class="summary-strip">
       <div class="summary-cell">
-        <span class="label">订单数</span>
-        <span class="value">{{ summary.total }}<em>单</em></span>
+        <span class="label">{{ $t("订单数") }}</span>
+        <span class="value">{{ summary.total }}<em>{{ $t("单") }}</em></span>
       </div>
       <div class="summary-cell">
-        <span class="label">价税合计</span>
+        <span class="label">{{ $t("价税合计") }}</span>
         <span class="value is-primary">{{ formatAmount(summary.amount) }}</span>
       </div>
       <div class="summary-cell">
-        <span class="label">销售数量</span>
-        <span class="value">{{ formatNumber(summary.quantity) }}<em>件</em></span>
+        <span class="label">{{ $t("销售数量") }}</span>
+        <span class="value">{{ formatNumber(summary.quantity) }}<em>{{ $t("件") }}</em></span>
       </div>
       <div class="summary-cell">
-        <span class="label">统计口径</span>
-        <span class="value is-text">B 端月报销售订单</span>
+        <span class="label">{{ $t("统计口径") }}</span>
+        <span class="value is-text">{{ $t("B 端月报销售订单") }}</span>
       </div>
     </div>
 
     <div class="search-area">
       <el-input
         v-model="searchKeyword"
-        placeholder="单据编号 / 采购单号 / 客户 / 收货地址 / 业务员"
+        :placeholder='$t("单据编号 / 采购单号 / 客户 / 收货地址 / 业务员")'
         class="search-input"
         clearable
         @keyup.enter="handleSearch"
@@ -37,83 +37,83 @@
           </el-button>
         </template>
       </el-input>
-      <el-select v-model="departmentFilter" placeholder="部门" clearable class="status-select" @change="handleSearch">
+      <el-select v-model="departmentFilter" :placeholder='$t("部门")' clearable class="status-select" @change="handleSearch">
         <el-option v-for="d in options.departments" :key="d" :label="d" :value="d" />
       </el-select>
-      <el-select v-model="docTypeFilter" placeholder="单据类型" clearable class="status-select" @change="handleSearch">
-        <el-option v-for="t in options.docTypes" :key="t" :label="t" :value="t" />
+      <el-select v-model="docTypeFilter" :placeholder='$t("单据类型")' clearable class="status-select" @change="handleSearch">
+        <el-option v-for="t in options.docTypes" :key="t" :label="$t(t)" :value="t" />
       </el-select>
-      <el-select v-model="statusFilter" placeholder="单据状态" clearable class="status-select" @change="handleSearch">
-        <el-option v-for="s in options.statuses" :key="s" :label="s" :value="s" />
+      <el-select v-model="statusFilter" :placeholder='$t("单据状态")' clearable class="status-select" @change="handleSearch">
+        <el-option v-for="s in options.statuses" :key="s" :label="$t(s)" :value="s" />
       </el-select>
-      <el-select v-model="salesFilter" placeholder="业务员" clearable class="status-select" @change="handleSearch">
+      <el-select v-model="salesFilter" :placeholder='$t("业务员")' clearable class="status-select" @change="handleSearch">
         <el-option v-for="p in options.salesPeople" :key="p" :label="p" :value="p" />
       </el-select>
       <el-date-picker
         v-model="dateRange"
         type="daterange"
-        range-separator="至"
-        start-placeholder="业务开始日期"
-        end-placeholder="业务结束日期"
+        :range-separator='$t("至")'
+        :start-placeholder='$t("业务开始日期")'
+        :end-placeholder='$t("业务结束日期")'
         value-format="YYYY-MM-DD"
         class="date-picker"
         @change="handleSearch"
       />
-      <el-button type="primary" class="import-btn" @click="importVisible = true">导入</el-button>
+      <el-button type="primary" class="import-btn" @click="importVisible = true">{{ $t("导入") }}</el-button>
     </div>
 
     <div class="table-container">
       <el-table :data="tableData" style="width: 100%" v-loading="loading" @row-click="goDetail">
-        <el-table-column prop="order_no" label="单据编号" min-width="155" show-overflow-tooltip>
+        <el-table-column prop="order_no" :label='$t("单据编号")' min-width="155" show-overflow-tooltip>
           <template #default="{ row }">
             <span class="order-no">{{ row.order_no }}</span>
             <div v-if="row.purchase_order_no" class="sub-text" :title="row.purchase_order_no">
-              采购单 {{ row.purchase_order_no }}
+              {{ $t("采购单") }} {{ row.purchase_order_no }}
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="业务日期" width="110">
+        <el-table-column :label='$t("业务日期")' width="110">
           <template #default="{ row }">{{ row.biz_date || '-' }}</template>
         </el-table-column>
-        <el-table-column prop="customer" label="客户" min-width="170" show-overflow-tooltip>
+        <el-table-column prop="customer" :label='$t("客户")' min-width="170" show-overflow-tooltip>
           <template #default="{ row }">
             {{ row.customer || '-' }}
             <div v-if="row.customer_type" class="sub-text">{{ row.customer_type }}</div>
           </template>
         </el-table-column>
-        <el-table-column prop="department" label="部门" width="120" show-overflow-tooltip>
+        <el-table-column prop="department" :label='$t("部门")' width="120" show-overflow-tooltip>
           <template #default="{ row }">{{ row.department || '-' }}</template>
         </el-table-column>
-        <el-table-column prop="sales_person" label="业务员" width="90">
+        <el-table-column prop="sales_person" :label='$t("业务员")' width="90">
           <template #default="{ row }">{{ row.sales_person || '-' }}</template>
         </el-table-column>
-        <el-table-column label="单据类型" width="100" align="center">
+        <el-table-column :label='$t("单据类型")' width="100" align="center">
           <template #default="{ row }">
-            <el-tag :type="docTypeTagType(row.doc_type)" effect="light" size="small">{{ row.doc_type || '-' }}</el-tag>
+            <el-tag :type="docTypeTagType(row.doc_type)" effect="light" size="small">{{ $t(row.doc_type || '-') }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="明细" width="110" align="right">
+        <el-table-column :label='$t("明细")' width="110" align="right">
           <template #default="{ row }">
-            {{ row.line_count }} 行
-            <div class="sub-text">{{ formatNumber(row.item_count) }} 件</div>
+            {{ row.line_count }} {{ $t("行") }}
+            <div class="sub-text">{{ formatNumber(row.item_count) }} {{ $t("件") }}</div>
           </template>
         </el-table-column>
-        <el-table-column label="订单金额" min-width="115" align="right">
+        <el-table-column :label='$t("订单金额")' min-width="115" align="right">
           <template #default="{ row }">
             <span class="amount">{{ formatAmount(row.total_amount) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="毛利" min-width="105" align="right">
+        <el-table-column :label='$t("毛利")' min-width="105" align="right">
           <template #default="{ row }">{{ formatAmount(row.gross_profit) }}</template>
         </el-table-column>
-        <el-table-column label="状态" width="90" align="center">
+        <el-table-column :label='$t("状态")' width="90" align="center">
           <template #default="{ row }">
-            <el-tag :type="row.status === '已核准' ? 'success' : 'info'" effect="light" size="small">{{ row.status || '-' }}</el-tag>
+            <el-tag :type="row.status === '已核准' ? 'success' : 'info'" effect="light" size="small">{{ $t(row.status || '-') }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="80" align="center" fixed="right">
+        <el-table-column :label='$t("操作")' width="80" align="center" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click.stop="goDetail(row)">详情</el-button>
+            <el-button link type="primary" size="small" @click.stop="goDetail(row)">{{ $t("详情") }}</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -135,6 +135,8 @@
 </template>
 
 <script lang="ts" setup>
+import { locale } from '@/i18n';
+
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { getB2bOrderList, getB2bOrderOptions, type B2bOrderListItem, type B2bOrderOptions } from '@/api/b2bOrder'
@@ -221,14 +223,14 @@ const docTypeTagType = (type: string | null) => {
 
 const formatNumber = (v: unknown) => {
   const n = Number(v)
-  return Number.isFinite(n) ? n.toLocaleString('zh-CN') : '-'
+  return Number.isFinite(n) ? n.toLocaleString(locale.value) : '-'
 }
 
 const formatAmount = (v: unknown) => {
   if (v === null || v === undefined || v === '') return '-'
   const n = Number(v)
   if (!Number.isFinite(n)) return '-'
-  return `¥${n.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  return `¥${n.toLocaleString(locale.value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
 onMounted(() => {

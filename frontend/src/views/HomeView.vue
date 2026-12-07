@@ -2,8 +2,8 @@
   <div class="home-container">
     <!-- 页面标题 -->
     <div class="page-header">
-      <h1>控制台概览</h1>
-      <p>欢迎回来！这是您的产品管理控制面板</p>
+      <h1>{{ $t("控制台概览") }}</h1>
+      <p>{{ $t("欢迎回来！这是您的产品管理控制面板") }}</p>
     </div>
 
     <!-- 统计卡片区域 -->
@@ -18,7 +18,7 @@
         </div>
         <div class="stat-info">
           <div class="stat-value">{{ productCount }}</div>
-          <div class="stat-label">产品总数</div>
+          <div class="stat-label">{{ $t("产品总数") }}</div>
         </div>
       </div>
 
@@ -30,7 +30,7 @@
         </div>
         <div class="stat-info">
           <div class="stat-value">{{ categoryCount }}</div>
-          <div class="stat-label">分类数量</div>
+          <div class="stat-label">{{ $t("分类数量") }}</div>
         </div>
       </div>
 
@@ -44,7 +44,7 @@
         </div>
         <div class="stat-info">
           <div class="stat-value">{{ inStockCount }}</div>
-          <div class="stat-label">有库存</div>
+          <div class="stat-label">{{ $t("有库存") }}</div>
         </div>
       </div>
 
@@ -57,21 +57,21 @@
         </div>
         <div class="stat-info">
           <div class="stat-value">{{ todayUpdateCount }}</div>
-          <div class="stat-label">今日更新</div>
+          <div class="stat-label">{{ $t("今日更新") }}</div>
         </div>
       </div>
     </div>
 
     <!-- 快速操作区域 -->
     <div class="quick-actions">
-      <h3 class="section-title">快速操作</h3>
+      <h3 class="section-title">{{ $t("快速操作") }}</h3>
       <div class="action-buttons">
         <el-button type="primary" size="large" @click="goToAddProduct">
           <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 8px;">
             <line x1="12" y1="5" x2="12" y2="19"></line>
             <line x1="5" y1="12" x2="19" y2="12"></line>
           </svg>
-          添加产品
+          {{ $t("添加产品") }}
         </el-button>
         <el-button size="large" @click="goToProductList">
           <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 8px;">
@@ -82,7 +82,7 @@
             <line x1="3" y1="12" x2="3.01" y2="12"></line>
             <line x1="3" y1="18" x2="3.01" y2="18"></line>
           </svg>
-          产品列表
+          {{ $t("产品列表") }}
         </el-button>
       </div>
     </div>
@@ -90,25 +90,25 @@
     <!-- 最近更新的产品 -->
     <div class="recent-products">
       <div class="section-header">
-        <h3 class="section-title">最近更新的产品</h3>
-        <el-button type="text" @click="goToProductList">查看全部</el-button>
+        <h3 class="section-title">{{ $t("最近更新的产品") }}</h3>
+        <el-button type="text" @click="goToProductList">{{ $t("查看全部") }}</el-button>
       </div>
       <el-table :data="recentProducts" stripe style="width: 100%">
-        <el-table-column prop="name" label="品名" min-width="120">
+        <el-table-column prop="name" :label='$t("品名")' min-width="120">
           <template #default="{ row }">{{ row.name || '-' }}</template>
         </el-table-column>
         <el-table-column prop="SKU" label="SKU" min-width="120">
           <template #default="{ row }">{{ row.SKU || '-' }}</template>
         </el-table-column>
-        <el-table-column prop="product_type" label="产品类型" min-width="100">
+        <el-table-column prop="product_type" :label='$t("产品类型")' min-width="100">
           <template #default="{ row }">{{ row.product_type || '-' }}</template>
         </el-table-column>
-        <el-table-column prop="updated_at" label="更新时间" min-width="140">
+        <el-table-column prop="updated_at" :label='$t("更新时间")' min-width="140">
           <template #default="{ row }">{{ formatTime(row.updated_at) }}</template>
         </el-table-column>
-        <el-table-column prop="sales_status" label="销售状态" min-width="100">
+        <el-table-column prop="sales_status" :label='$t("销售状态")' min-width="100">
           <template #default="{ row }">
-            <el-tag :type="getSalesStatusType(row.sales_status)">{{ row.sales_status || '未设置' }}</el-tag>
+            <el-tag :type="getSalesStatusType(row.sales_status)">{{ $t(row.sales_status || $t("未设置")) }}</el-tag>
           </template>
         </el-table-column>
       </el-table>
@@ -117,39 +117,39 @@
     <!-- 图表区域 -->
     <div class="charts-section">
       <div class="chart-card">
-        <h3 class="section-title">产品分类分布</h3>
+        <h3 class="section-title">{{ $t("产品分类分布") }}</h3>
         <div class="chart-placeholder">
           <div class="chart-bars">
             <div class="bar-item">
-              <div class="bar-label">配件</div>
+              <div class="bar-label">{{ $t("配件") }}</div>
               <div class="bar-container">
                 <div class="bar" style="height: 80%; background-color: #3b82f6;"></div>
               </div>
               <div class="bar-value">42</div>
             </div>
             <div class="bar-item">
-              <div class="bar-label">工具</div>
+              <div class="bar-label">{{ $t("工具") }}</div>
               <div class="bar-container">
                 <div class="bar" style="height: 65%; background-color: #10b981;"></div>
               </div>
               <div class="bar-value">33</div>
             </div>
             <div class="bar-item">
-              <div class="bar-label">原料</div>
+              <div class="bar-label">{{ $t("原料") }}</div>
               <div class="bar-container">
                 <div class="bar" style="height: 45%; background-color: #f59e0b;"></div>
               </div>
               <div class="bar-value">23</div>
             </div>
             <div class="bar-item">
-              <div class="bar-label">设备</div>
+              <div class="bar-label">{{ $t("设备") }}</div>
               <div class="bar-container">
                 <div class="bar" style="height: 30%; background-color: #ef4444;"></div>
               </div>
               <div class="bar-value">15</div>
             </div>
             <div class="bar-item">
-              <div class="bar-label">其他</div>
+              <div class="bar-label">{{ $t("其他") }}</div>
               <div class="bar-container">
                 <div class="bar" style="height: 20%; background-color: #64748b;"></div>
               </div>
@@ -160,7 +160,7 @@
       </div>
 
       <div class="chart-card">
-        <h3 class="section-title">库存状态统计</h3>
+        <h3 class="section-title">{{ $t("库存状态统计") }}</h3>
         <div class="chart-placeholder">
           <div class="pie-chart">
             <div class="pie-slice slice1"></div>
@@ -168,23 +168,23 @@
             <div class="pie-slice slice3"></div>
             <div class="pie-center">
               <div class="pie-value">{{ inStockPercent }}%</div>
-              <div class="pie-label">有库存</div>
+              <div class="pie-label">{{ $t("有库存") }}</div>
             </div>
           </div>
           <div class="pie-legend">
             <div class="legend-item">
               <span class="legend-color" style="background-color: #10b981;"></span>
-              <span>有库存</span>
+              <span>{{ $t("有库存") }}</span>
               <span class="legend-value">{{ inStockPercent }}%</span>
             </div>
             <div class="legend-item">
               <span class="legend-color" style="background-color: #f59e0b;"></span>
-              <span>库存不足</span>
+              <span>{{ $t("库存不足") }}</span>
               <span class="legend-value">{{ lowStockPercent }}%</span>
             </div>
             <div class="legend-item">
               <span class="legend-color" style="background-color: #ef4444;"></span>
-              <span>无库存</span>
+              <span>{{ $t("无库存") }}</span>
               <span class="legend-value">{{ noStockPercent }}%</span>
             </div>
           </div>
@@ -195,6 +195,8 @@
 </template>
 
 <script setup lang="ts">
+
+
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import request from '@/utils/request'

@@ -3,15 +3,15 @@
     <div class="search-area">
       <el-button v-if="canManage" type="primary" @click="handleAdd">
         <el-icon style="margin-right: 4px;"><Plus /></el-icon>
-        入库登记
+        {{ $t("入库登记") }}
       </el-button>
       <el-select v-model="searchType" class="search-type-select">
-        <el-option label="按品名或SKU" value="all" />
-        <el-option label="按仓库" value="warehouse" />
+        <el-option :label='$t("按品名或SKU")' value="all" />
+        <el-option :label='$t("按仓库")' value="warehouse" />
       </el-select>
       <el-input
         v-model="searchKeyword"
-        placeholder="请输入关键词搜索"
+        :placeholder='$t("请输入关键词搜索")'
         class="search-input"
         @keyup.enter="handleSearch"
       >
@@ -24,11 +24,11 @@
           </el-button>
         </template>
       </el-input>
-      <el-select v-model="stockStatus" placeholder="库存状态" clearable class="status-select" @change="handleSearch">
-        <el-option label="全部" value="" />
-        <el-option label="库存充足" value="sufficient" />
-        <el-option label="库存不足" value="low" />
-        <el-option label="缺货" value="out" />
+      <el-select v-model="stockStatus" :placeholder='$t("库存状态")' clearable class="status-select" @change="handleSearch">
+        <el-option :label='$t("全部")' value="" />
+        <el-option :label='$t("库存充足")' value="sufficient" />
+        <el-option :label='$t("库存不足")' value="low" />
+        <el-option :label='$t("缺货")' value="out" />
       </el-select>
     </div>
 
@@ -37,41 +37,41 @@
         <el-table-column prop="SKU" label="SKU" min-width="120">
           <template #default="{ row }">{{ row.SKU || '-' }}</template>
         </el-table-column>
-        <el-table-column prop="name" label="品名" min-width="120">
+        <el-table-column prop="name" :label='$t("品名")' min-width="120">
           <template #default="{ row }">{{ row.name || '-' }}</template>
         </el-table-column>
-        <el-table-column prop="warehouse" label="所属仓库" min-width="110">
+        <el-table-column prop="warehouse" :label='$t("所属仓库")' min-width="110">
           <template #default="{ row }">{{ row.warehouse || '-' }}</template>
         </el-table-column>
-        <el-table-column prop="quantity" label="当前库存" min-width="100" align="center">
+        <el-table-column prop="quantity" :label='$t("当前库存")' min-width="100" align="center">
           <template #default="{ row }">
             <span :class="getQuantityClass(row)">{{ row.quantity ?? 0 }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="safety_stock" label="安全库存" min-width="100" align="center">
+        <el-table-column prop="safety_stock" :label='$t("安全库存")' min-width="100" align="center">
           <template #default="{ row }">{{ row.safety_stock ?? '-' }}</template>
         </el-table-column>
-        <el-table-column prop="locked_quantity" label="锁定库存" min-width="100" align="center">
+        <el-table-column prop="locked_quantity" :label='$t("锁定库存")' min-width="100" align="center">
           <template #default="{ row }">{{ row.locked_quantity ?? 0 }}</template>
         </el-table-column>
-        <el-table-column prop="available_quantity" label="可用库存" min-width="100" align="center">
+        <el-table-column prop="available_quantity" :label='$t("可用库存")' min-width="100" align="center">
           <template #default="{ row }">
             <span :class="getAvailableClass(row)">{{ getAvailable(row) }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="status" label="库存状态" min-width="100" align="center">
+        <el-table-column prop="status" :label='$t("库存状态")' min-width="100" align="center">
           <template #default="{ row }">
-            <el-tag :type="getStockStatusType(row)">{{ getStockStatusLabel(row) }}</el-tag>
+            <el-tag :type="getStockStatusType(row)">{{ $t(getStockStatusLabel(row)) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="updated_at" label="最后更新" min-width="140">
+        <el-table-column prop="updated_at" :label='$t("最后更新")' min-width="140">
           <template #default="{ row }">{{ formatTime(row.updated_at) }}</template>
         </el-table-column>
-        <el-table-column fixed="right" label="操作" min-width="200">
+        <el-table-column fixed="right" :label='$t("操作")' min-width="200">
           <template #default="{ row }">
-            <span class="op-link" @click="handleView(row.id)">查看</span>
-            <span v-if="canManage" class="op-link op-link--success" @click="handleStockIn(row.id)">入库</span>
-            <span v-if="canManage" class="op-link op-link--warning" @click="handleStockOut(row.id)">出库</span>
+            <span class="op-link" @click="handleView(row.id)">{{ $t("查看") }}</span>
+            <span v-if="canManage" class="op-link op-link--success" @click="handleStockIn(row.id)">{{ $t("入库") }}</span>
+            <span v-if="canManage" class="op-link op-link--warning" @click="handleStockOut(row.id)">{{ $t("出库") }}</span>
           </template>
         </el-table-column>
       </el-table>
@@ -88,53 +88,55 @@
       </div>
     </div>
 
-    <el-dialog v-model="dialogVisible" :title="dialogTitle" width="500px" @close="resetForm">
+    <el-dialog v-model="dialogVisible" :title="$t(dialogTitle)" width="500px" @close="resetForm">
       <el-form ref="formRef" :model="form" :rules="formRules" label-width="100px">
         <el-form-item label="SKU" prop="SKU">
-          <el-input v-model="form.SKU" placeholder="请输入SKU" />
+          <el-input v-model="form.SKU" :placeholder='$t("请输入SKU")' />
         </el-form-item>
-        <el-form-item label="品名" prop="name">
-          <el-input v-model="form.name" placeholder="请输入品名" />
+        <el-form-item :label='$t("品名")' prop="name">
+          <el-input v-model="form.name" :placeholder='$t("请输入品名")' />
         </el-form-item>
-        <el-form-item label="所属仓库" prop="warehouse">
-          <el-select v-model="form.warehouse" placeholder="请选择仓库" style="width: 100%">
-            <el-option label="主仓库" value="主仓库" />
-            <el-option label="备用仓库" value="备用仓库" />
-            <el-option label="海外仓" value="海外仓" />
+        <el-form-item :label='$t("所属仓库")' prop="warehouse">
+          <el-select v-model="form.warehouse" :placeholder='$t("请选择仓库")' style="width: 100%">
+            <el-option :label='$t("主仓库")' value="主仓库" />
+            <el-option :label='$t("备用仓库")' value="备用仓库" />
+            <el-option :label='$t("海外仓")' value="海外仓" />
           </el-select>
         </el-form-item>
-        <el-form-item label="操作数量" prop="changeQuantity">
+        <el-form-item :label='$t("操作数量")' prop="changeQuantity">
           <el-input-number v-model="form.changeQuantity" :min="1" style="width: 100%" />
         </el-form-item>
-        <el-form-item label="备注">
-          <el-input v-model="form.remark" type="textarea" :rows="2" placeholder="请输入备注" />
+        <el-form-item :label='$t("备注")'>
+          <el-input v-model="form.remark" type="textarea" :rows="2" :placeholder='$t("请输入备注")' />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="handleSubmit" :loading="submitting">确认</el-button>
+        <el-button @click="dialogVisible = false">{{ $t("取消") }}</el-button>
+        <el-button type="primary" @click="handleSubmit" :loading="submitting">{{ $t("确认") }}</el-button>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="detailVisible" title="库存详情" width="600px">
+    <el-dialog v-model="detailVisible" :title='$t("库存详情")' width="600px">
       <el-descriptions :column="2" border v-if="currentDetail">
         <el-descriptions-item label="SKU">{{ currentDetail.SKU || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="品名">{{ currentDetail.name || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="所属仓库">{{ currentDetail.warehouse || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="当前库存">{{ currentDetail.quantity ?? 0 }}</el-descriptions-item>
-        <el-descriptions-item label="安全库存">{{ currentDetail.safety_stock ?? '-' }}</el-descriptions-item>
-        <el-descriptions-item label="锁定库存">{{ currentDetail.locked_quantity ?? 0 }}</el-descriptions-item>
-        <el-descriptions-item label="可用库存">{{ getAvailable(currentDetail) }}</el-descriptions-item>
-        <el-descriptions-item label="最后更新">{{ formatTime(currentDetail.updated_at) }}</el-descriptions-item>
+        <el-descriptions-item :label='$t("品名")'>{{ currentDetail.name || '-' }}</el-descriptions-item>
+        <el-descriptions-item :label='$t("所属仓库")'>{{ currentDetail.warehouse || '-' }}</el-descriptions-item>
+        <el-descriptions-item :label='$t("当前库存")'>{{ currentDetail.quantity ?? 0 }}</el-descriptions-item>
+        <el-descriptions-item :label='$t("安全库存")'>{{ currentDetail.safety_stock ?? '-' }}</el-descriptions-item>
+        <el-descriptions-item :label='$t("锁定库存")'>{{ currentDetail.locked_quantity ?? 0 }}</el-descriptions-item>
+        <el-descriptions-item :label='$t("可用库存")'>{{ getAvailable(currentDetail) }}</el-descriptions-item>
+        <el-descriptions-item :label='$t("最后更新")'>{{ formatTime(currentDetail.updated_at) }}</el-descriptions-item>
       </el-descriptions>
       <template #footer>
-        <el-button @click="detailVisible = false">关闭</el-button>
+        <el-button @click="detailVisible = false">{{ $t("关闭") }}</el-button>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script lang="ts" setup>
+import { t } from '@/i18n';
+
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
@@ -172,10 +174,10 @@ const form = reactive({
   remark: ''
 })
 const formRules = {
-  SKU: [{ required: true, message: '请输入SKU', trigger: 'blur' }],
-  name: [{ required: true, message: '请输入品名', trigger: 'blur' }],
-  warehouse: [{ required: true, message: '请选择仓库', trigger: 'change' }],
-  changeQuantity: [{ required: true, message: '请输入数量', trigger: 'blur' }]
+  SKU: [{ required: true, get message() { return t("请输入SKU") }, trigger: 'blur' }],
+  name: [{ required: true, get message() { return t("请输入品名") }, trigger: 'blur' }],
+  warehouse: [{ required: true, get message() { return t("请选择仓库") }, trigger: 'change' }],
+  changeQuantity: [{ required: true, get message() { return t("请输入数量") }, trigger: 'blur' }]
 }
 
 const detailVisible = ref(false)
@@ -247,7 +249,7 @@ const fetchInventory = async () => {
     }
   } catch (error) {
     console.error('获取库存数据失败', error)
-    ElMessage.error('获取库存列表失败')
+    ElMessage.error(t("获取库存列表失败"))
   } finally {
     loading.value = false
   }
@@ -333,15 +335,15 @@ const handleSubmit = async () => {
     }
     const res = await request.post(url, payload)
     if (res.data.code === 200) {
-      ElMessage.success(dialogType.value === 'in' ? '入库成功' : '出库成功')
+      ElMessage.success(dialogType.value === 'in' ? t("入库成功") : t("出库成功"))
       dialogVisible.value = false
       fetchInventory()
     } else {
-      ElMessage.error(res.data.message || '操作失败')
+      ElMessage.error(res.data.message || t("操作失败"))
     }
   } catch (error) {
     console.error('操作失败', error)
-    ElMessage.error('操作失败')
+    ElMessage.error(t("操作失败"))
   } finally {
     submitting.value = false
   }

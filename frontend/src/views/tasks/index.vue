@@ -4,13 +4,13 @@
     <div class="tasks-toolbar">
       <div class="toolbar-left">
         <el-radio-group v-model="viewMode" size="default">
-          <el-radio-button value="kanban">看板</el-radio-button>
-          <el-radio-button value="list">列表</el-radio-button>
+          <el-radio-button value="kanban">{{ $t("看板") }}</el-radio-button>
+          <el-radio-button value="list">{{ $t("列表") }}</el-radio-button>
         </el-radio-group>
 
         <el-select
           v-model="filterCategoryId"
-          placeholder="全部分类"
+          :placeholder='$t("全部分类")'
           clearable
           style="width: 160px"
           @change="refresh"
@@ -20,7 +20,7 @@
 
         <el-select
           v-model="filterAssigneeId"
-          placeholder="全部负责人"
+          :placeholder='$t("全部负责人")'
           clearable
           filterable
           style="width: 160px"
@@ -32,7 +32,7 @@
         <el-input
           v-if="viewMode === 'list'"
           v-model="keyword"
-          placeholder="搜索标题/编号"
+          :placeholder='$t("搜索标题/编号")'
           clearable
           style="width: 220px"
           @keyup.enter="refresh"
@@ -44,10 +44,10 @@
 
       <div class="toolbar-right">
         <el-button v-if="isSuperAdmin" @click="categoryDialogVisible = true">
-          <el-icon style="margin-right: 4px"><Setting /></el-icon>分类管理
+          <el-icon style="margin-right: 4px"><Setting /></el-icon>{{ $t("分类管理") }}
         </el-button>
         <el-button type="primary" @click="openCreate">
-          <el-icon style="margin-right: 4px"><Plus /></el-icon>新建任务
+          <el-icon style="margin-right: 4px"><Plus /></el-icon>{{ $t("新建任务") }}
         </el-button>
       </div>
     </div>
@@ -55,8 +55,8 @@
     <!-- 看板视图 -->
     <div v-if="viewMode === 'kanban'" v-loading="loading" class="kanban-container">
       <div v-if="kanbanData.length === 0 && !loading" class="kanban-empty">
-        <el-empty description="暂无分类，请先由超级管理员创建分类">
-          <el-button v-if="isSuperAdmin" type="primary" @click="categoryDialogVisible = true">去创建分类</el-button>
+        <el-empty :description='$t("暂无分类，请先由超级管理员创建分类")'>
+          <el-button v-if="isSuperAdmin" type="primary" @click="categoryDialogVisible = true">{{ $t("去创建分类") }}</el-button>
         </el-empty>
       </div>
 
@@ -87,12 +87,12 @@
             >
               <TaskCard :task="task" @click="openDetail" />
             </div>
-            <div v-if="col.tasks.length === 0" class="column-empty">暂无任务</div>
+            <div v-if="col.tasks.length === 0" class="column-empty">{{ $t("暂无任务") }}</div>
           </div>
 
           <div class="column-footer" @click="openCreate(col.category.id)">
             <el-icon><Plus /></el-icon>
-            <span>添加任务</span>
+            <span>{{ $t("添加任务") }}</span>
           </div>
         </div>
       </div>
@@ -101,52 +101,52 @@
     <!-- 列表视图 -->
     <div v-else class="list-container">
       <el-table :data="taskList" v-loading="loading" stripe>
-        <el-table-column label="编号" prop="code" width="120">
+        <el-table-column :label='$t("编号")' prop="code" width="120">
           <template #default="{ row }">
             <span class="table-code">{{ row.code }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="任务标题" prop="title" min-width="220" show-overflow-tooltip>
+        <el-table-column :label='$t("任务标题")' prop="title" min-width="220" show-overflow-tooltip>
           <template #default="{ row }">
             <el-link type="primary" @click="openDetail(row)">{{ row.title }}</el-link>
           </template>
         </el-table-column>
-        <el-table-column label="分类" width="110">
+        <el-table-column :label='$t("分类")' width="110">
           <template #default="{ row }">
             <el-tag :color="row.category_color" effect="dark" size="small" style="border: none">
               {{ row.category_name || '-' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="状态" width="90">
+        <el-table-column :label='$t("状态")' width="90">
           <template #default="{ row }">
             <el-tag :type="statusMap[row.status]?.tag || 'info'" size="small" effect="light">
-              {{ statusMap[row.status]?.label || row.status }}
+              {{ $t(statusMap[row.status]?.label || row.status) }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="优先级" width="80">
+        <el-table-column :label='$t("优先级")' width="80">
           <template #default="{ row }">
-            {{ priorityMap[row.priority]?.label || row.priority }}
+            {{ $t(priorityMap[row.priority]?.label || row.priority) }}
           </template>
         </el-table-column>
-        <el-table-column label="负责人" width="100">
-          <template #default="{ row }">{{ row.assignee_name || '未指派' }}</template>
+        <el-table-column :label='$t("负责人")' width="100">
+          <template #default="{ row }">{{ row.assignee_name || $t("未指派") }}</template>
         </el-table-column>
-        <el-table-column label="截止日期" width="110">
+        <el-table-column :label='$t("截止日期")' width="110">
           <template #default="{ row }">
             <span :class="{ 'overdue-text': isOverdue(row.due_date) && row.status !== 'done' }">
               {{ row.due_date || '-' }}
             </span>
           </template>
         </el-table-column>
-        <el-table-column label="创建时间" width="110">
+        <el-table-column :label='$t("创建时间")' width="110">
           <template #default="{ row }">{{ (row.created_at || '').slice(0, 10) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="130" fixed="right">
+        <el-table-column :label='$t("操作")' width="130" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
-            <el-button link type="danger" size="small" @click="confirmDelete(row)">删除</el-button>
+            <el-button link type="primary" size="small" @click="openEdit(row)">{{ $t("编辑") }}</el-button>
+            <el-button link type="danger" size="small" @click="confirmDelete(row)">{{ $t("删除") }}</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -192,6 +192,8 @@
 </template>
 
 <script setup lang="ts">
+import { t } from '@/i18n';
+
 import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Plus, Setting } from '@element-plus/icons-vue'
@@ -295,7 +297,7 @@ async function fetchKanban() {
     }
     kanbanData.value = data
   } catch (e: any) {
-    ElMessage.error(e?.response?.data?.message || '加载看板失败')
+    ElMessage.error(e?.response?.data?.message || t("加载看板失败"))
   } finally {
     loading.value = false
   }
@@ -314,7 +316,7 @@ async function fetchList() {
     taskList.value = res.data?.data?.list || []
     total.value = res.data?.data?.total || 0
   } catch (e: any) {
-    ElMessage.error(e?.response?.data?.message || '加载任务列表失败')
+    ElMessage.error(e?.response?.data?.message || t("加载任务列表失败"))
   } finally {
     loading.value = false
   }
@@ -341,10 +343,10 @@ async function handleDrop(targetCategoryId: number) {
   if (!task || task.category_id === targetCategoryId) return
   try {
     await updateTask(task.id, { category_id: targetCategoryId })
-    ElMessage.success(`已移动到「${categories.value.find(c => c.id === targetCategoryId)?.name || ''}」`)
+    ElMessage.success(t("已移动到「{p0}」", {p0: categories.value.find(c => c.id === targetCategoryId)?.name || ''}))
     fetchKanban()
   } catch (e: any) {
-    ElMessage.error(e?.response?.data?.message || '移动失败')
+    ElMessage.error(e?.response?.data?.message || t("移动失败"))
   }
 }
 
@@ -366,7 +368,7 @@ async function openDetail(task: Task) {
     detailTask.value = res.data?.data || task
     detailDrawerVisible.value = true
   } catch (e: any) {
-    ElMessage.error(e?.response?.data?.message || '加载任务详情失败')
+    ElMessage.error(e?.response?.data?.message || t("加载任务详情失败"))
   }
 }
 
@@ -384,16 +386,16 @@ function onDetailUpdated(updatedTask?: Task) {
 async function confirmDelete(row: Task) {
   try {
     await ElMessageBox.confirm(
-      `确定删除任务「${row.title}」吗？子任务也会被删除。`,
-      '删除确认',
-      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消', confirmButtonClass: 'el-button--danger' }
+      t("确定删除任务「{p0}」吗？子任务也会被删除。", {p0: row.title}),
+      t("删除确认"),
+      { type: 'warning', confirmButtonText: t("删除"), cancelButtonText: t("取消"), confirmButtonClass: 'el-button--danger' }
     )
     await deleteTask(row.id)
-    ElMessage.success('任务已删除')
+    ElMessage.success(t("任务已删除"))
     refresh()
   } catch (err: any) {
     if (err !== 'cancel') {
-      ElMessage.error(err?.response?.data?.message || '删除失败')
+      ElMessage.error(err?.response?.data?.message || t("删除失败"))
     }
   }
 }

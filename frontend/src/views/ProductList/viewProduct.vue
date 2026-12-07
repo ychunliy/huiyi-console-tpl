@@ -2,11 +2,11 @@
   <div class="view-product" v-loading="loading">
 
     <div class="form-section">
-      <div class="section-title">基础资料</div>
+      <div class="section-title">{{ $t("基础资料") }}</div>
 
       <div class="product-info">
         <div class="info-item">
-          <div class="item-label must">产品名称</div>
+          <div class="item-label must">{{ $t("产品名称") }}</div>
           <div class="item-value" :title="productData.product_name || '-'"><span>{{ productData.product_name || '-' }}</span></div>
         </div>
         <div class="info-item">
@@ -14,78 +14,78 @@
           <div class="item-value" :title="productData.sku || '-'"><span>{{ productData.sku || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">产品编号</div>
+          <div class="item-label">{{ $t("产品编号") }}</div>
           <div class="item-value" :title="productData.product_code || '-'"><span>{{ productData.product_code || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">系列</div>
+          <div class="item-label">{{ $t("系列") }}</div>
           <div class="item-value" :title="productData.series || '-'"><span>{{ productData.series || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">系列编号</div>
+          <div class="item-label">{{ $t("系列编号") }}</div>
           <div class="item-value" :title="productData.series_code || '-'"><span>{{ productData.series_code || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">产品状态</div>
-          <div class="item-value" :title="productData.product_status || '-'"><span>{{ productData.product_status || '-' }}</span></div>
+          <div class="item-label">{{ $t("产品状态") }}</div>
+          <div class="item-value" :title="$t(productData.product_status || '-')"><span>{{ $t(productData.product_status || '-') }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">英文产品名称</div>
+          <div class="item-label">{{ $t("英文产品名称") }}</div>
           <div class="item-value" :title="productData.english_name || '-'"><span>{{ productData.english_name || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">型号</div>
+          <div class="item-label">{{ $t("型号") }}</div>
           <div class="item-value" :title="productData.model || '-'"><span>{{ productData.model || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">颜色</div>
+          <div class="item-label">{{ $t("颜色") }}</div>
           <div class="item-value" :title="productData.color || '-'"><span>{{ productData.color || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">生产工艺</div>
+          <div class="item-label">{{ $t("生产工艺") }}</div>
           <div class="item-value" :title="productData.production_process || '-'"><span>{{ productData.production_process || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">材料</div>
+          <div class="item-label">{{ $t("材料") }}</div>
           <div class="item-value" :title="productData.material || '-'"><span>{{ productData.material || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">适配车型</div>
+          <div class="item-label">{{ $t("适配车型") }}</div>
           <div class="item-value" :title="productData.compatible_vehicles || '-'"><span>{{ productData.compatible_vehicles || '-' }}</span></div>
         </div>
       </div>
     </div>
 
     <div class="form-section">
-      <div class="section-title">价格信息</div>
+      <div class="section-title">{{ $t("价格信息") }}</div>
 
       <div class="product-info">
         <div class="info-item">
-          <div class="item-label">中国零售价</div>
+          <div class="item-label">{{ $t("中国零售价") }}</div>
           <div class="item-value" :title="productData.china_retail_price || '-'"><span>{{ productData.china_retail_price || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">美国（USD）</div>
+          <div class="item-label">{{ $t("美国（USD）") }}</div>
           <div class="item-value" :title="productData.usd_price || '-'"><span>{{ productData.usd_price || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">欧洲（€）</div>
+          <div class="item-label">{{ $t("欧洲（€）") }}</div>
           <div class="item-value" :title="productData.eur_price || '-'"><span>{{ productData.eur_price || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">建议销售价</div>
+          <div class="item-label">{{ $t("建议销售价") }}</div>
           <div class="item-value" :title="productData.suggested_price || '-'"><span>{{ productData.suggested_price || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">建议销售价（1）</div>
+          <div class="item-label">{{ $t("建议销售价（1）") }}</div>
           <div class="item-value" :title="productData.suggested_price_1 || '-'"><span>{{ productData.suggested_price_1 || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">成本</div>
+          <div class="item-label">{{ $t("成本") }}</div>
           <div class="item-value" :title="productData.cost || '-'"><span>{{ productData.cost || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">成本（1）</div>
+          <div class="item-label">{{ $t("成本（1）") }}</div>
           <div class="item-value" :title="productData.cost_1 || '-'"><span>{{ productData.cost_1 || '-' }}</span></div>
         </div>
         <div class="info-item">
@@ -93,85 +93,85 @@
           <div class="item-value" :title="productData.moq || '-'"><span>{{ productData.moq || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">海外竞对参考价-美（sp）</div>
+          <div class="item-label">{{ $t("海外竞对参考价-美（sp）") }}</div>
           <div class="item-value" :title="productData.competitor_price_sp || '-'"><span>{{ productData.competitor_price_sp || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">海外竞对参考价-美（quadlock）</div>
+          <div class="item-label">{{ $t("海外竞对参考价-美（quadlock）") }}</div>
           <div class="item-value" :title="productData.competitor_price_ql || '-'"><span>{{ productData.competitor_price_ql || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">海外竞对参考价-美：SP</div>
+          <div class="item-label">{{ $t("海外竞对参考价-美：SP") }}</div>
           <div class="item-value" :title="productData.competitor_price_sp_num || '-'"><span>{{ productData.competitor_price_sp_num || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">海外竞对参考价-美：ql</div>
+          <div class="item-label">{{ $t("海外竞对参考价-美：ql") }}</div>
           <div class="item-value" :title="productData.competitor_price_ql_num || '-'"><span>{{ productData.competitor_price_ql_num || '-' }}</span></div>
         </div>
       </div>
     </div>
 
     <div class="form-section">
-      <div class="section-title">规格参数</div>
+      <div class="section-title">{{ $t("规格参数") }}</div>
 
       <div class="product-info">
         <div class="info-item">
-          <div class="item-label">产品卖点</div>
+          <div class="item-label">{{ $t("产品卖点") }}</div>
           <div class="item-value" :title="productData.selling_points || '-'"><span>{{ productData.selling_points || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">规格参数</div>
+          <div class="item-label">{{ $t("规格参数") }}</div>
           <div class="item-value" :title="productData.specs || '-'"><span>{{ productData.specs || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">标准配置（改进后需要修改）</div>
+          <div class="item-label">{{ $t("标准配置（改进后需要修改）") }}</div>
           <div class="item-value" :title="productData.standard_config || '-'"><span>{{ productData.standard_config || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">产品包装英文名称</div>
+          <div class="item-label">{{ $t("产品包装英文名称") }}</div>
           <div class="item-value" :title="productData.package_english_name || '-'"><span>{{ productData.package_english_name || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">产品净重（KG）</div>
+          <div class="item-label">{{ $t("产品净重（KG）") }}</div>
           <div class="item-value" :title="productData.net_weight || '-'"><span>{{ productData.net_weight || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">毛重（KG）（包含产品，包装）</div>
+          <div class="item-label">{{ $t("毛重（KG）（包含产品，包装）") }}</div>
           <div class="item-value" :title="productData.gross_weight || '-'"><span>{{ productData.gross_weight || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">整箱毛重（KG）</div>
+          <div class="item-label">{{ $t("整箱毛重（KG）") }}</div>
           <div class="item-value" :title="productData.whole_box_weight || '-'"><span>{{ productData.whole_box_weight || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">包装规格（MM）</div>
+          <div class="item-label">{{ $t("包装规格（MM）") }}</div>
           <div class="item-value" :title="productData.packaging_size || '-'"><span>{{ productData.packaging_size || '-' }}</span></div>
         </div>
       </div>
     </div>
 
     <div class="form-section">
-      <div class="section-title">包装信息</div>
+      <div class="section-title">{{ $t("包装信息") }}</div>
 
       <div class="product-info">
         <div class="info-item">
-          <div class="item-label">内小箱规格（MM）</div>
+          <div class="item-label">{{ $t("内小箱规格（MM）") }}</div>
           <div class="item-value" :title="productData.inner_box_size || '-'"><span>{{ productData.inner_box_size || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">外大箱规格（MM）</div>
+          <div class="item-label">{{ $t("外大箱规格（MM）") }}</div>
           <div class="item-value" :title="productData.outer_box_size || '-'"><span>{{ productData.outer_box_size || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">内箱装箱数量</div>
+          <div class="item-label">{{ $t("内箱装箱数量") }}</div>
           <div class="item-value" :title="productData.inner_box_qty || '-'"><span>{{ productData.inner_box_qty || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">外箱装箱数量</div>
+          <div class="item-label">{{ $t("外箱装箱数量") }}</div>
           <div class="item-value" :title="productData.outer_box_qty || '-'"><span>{{ productData.outer_box_qty || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">装箱数量</div>
+          <div class="item-label">{{ $t("装箱数量") }}</div>
           <div class="item-value" :title="productData.packing_qty || '-'"><span>{{ productData.packing_qty || '-' }}</span></div>
         </div>
         <div class="info-item">
@@ -179,64 +179,64 @@
           <div class="item-value" :title="productData.moq || '-'"><span>{{ productData.moq || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">内箱SKU代码（ICS）</div>
+          <div class="item-label">{{ $t("内箱SKU代码（ICS）") }}</div>
           <div class="item-value" :title="productData.inner_box_sku || '-'"><span>{{ productData.inner_box_sku || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">外箱SKU代码(MCS)</div>
+          <div class="item-label">{{ $t("外箱SKU代码(MCS)") }}</div>
           <div class="item-value" :title="productData.outer_box_sku || '-'"><span>{{ productData.outer_box_sku || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">内纸箱条形码（ICB）</div>
+          <div class="item-label">{{ $t("内纸箱条形码（ICB）") }}</div>
           <div class="item-value" :title="productData.inner_barcode || '-'"><span>{{ productData.inner_barcode || '-' }}</span></div>
         </div>
       </div>
     </div>
 
     <div class="form-section">
-      <div class="section-title">报关信息</div>
+      <div class="section-title">{{ $t("报关信息") }}</div>
 
       <div class="product-info">
         <div class="info-item">
-          <div class="item-label">EAN码</div>
+          <div class="item-label">{{ $t("EAN码") }}</div>
           <div class="item-value" :title="productData.ean_code || '-'"><span>{{ productData.ean_code || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">海关编码</div>
+          <div class="item-label">{{ $t("海关编码") }}</div>
           <div class="item-value" :title="productData.hs_code || '-'"><span>{{ productData.hs_code || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">美国条形码编号</div>
+          <div class="item-label">{{ $t("美国条形码编号") }}</div>
           <div class="item-value" :title="productData.us_barcode || '-'"><span>{{ productData.us_barcode || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">产品供应中</div>
+          <div class="item-label">{{ $t("产品供应中") }}</div>
           <div class="item-value" :title="productData.product_supplying || '-'"><span>{{ productData.product_supplying || '-' }}</span></div>
         </div>
       </div>
     </div>
 
     <div class="form-section">
-      <div class="section-title">备注</div>
+      <div class="section-title">{{ $t("备注") }}</div>
 
       <div class="product-info">
         <div class="info-item">
-          <div class="item-label">备注</div>
+          <div class="item-label">{{ $t("备注") }}</div>
           <div class="item-value" :title="productData.remark || '-'"><span>{{ productData.remark || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">备注（1）</div>
+          <div class="item-label">{{ $t("备注（1）") }}</div>
           <div class="item-value" :title="productData.remark_1 || '-'"><span>{{ productData.remark_1 || '-' }}</span></div>
         </div>
         <div class="info-item">
-          <div class="item-label">备注（2）</div>
+          <div class="item-label">{{ $t("备注（2）") }}</div>
           <div class="item-value" :title="productData.remark_2 || '-'"><span>{{ productData.remark_2 || '-' }}</span></div>
         </div>
       </div>
     </div>
 
     <div class="form-section">
-      <div class="section-title">产品图片</div>
+      <div class="section-title">{{ $t("产品图片") }}</div>
 
       <div class="extra-tabs">
         <div class="extra-tabs-nav">
@@ -247,7 +247,7 @@
             :class="{ active: activeImageTab === tab.key }"
             @click="activeImageTab = tab.key"
           >
-            {{ tab.label }}
+            {{ $t(tab.label) }}
           </div>
         </div>
 
@@ -257,7 +257,7 @@
               <img :src="resolveImageUrl(url)" alt="" />
             </div>
           </div>
-          <div v-else class="plain-text">暂无产品图片</div>
+          <div v-else class="plain-text">{{ $t("暂无产品图片") }}</div>
         </div>
 
         <div v-if="activeImageTab === 'brand'" class="extra-tab-content">
@@ -266,7 +266,7 @@
               <img :src="resolveImageUrl(url)" alt="" />
             </div>
           </div>
-          <div v-else class="plain-text">暂无品牌包装图片</div>
+          <div v-else class="plain-text">{{ $t("暂无品牌包装图片") }}</div>
         </div>
       </div>
     </div>
@@ -274,6 +274,8 @@
 </template>
 
 <script setup lang="ts">
+
+
 import { ref, reactive, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import request, { baseURL } from '@/utils/request'

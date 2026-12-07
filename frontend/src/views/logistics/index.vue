@@ -3,7 +3,7 @@
     <div class="search-area">
       <el-input
         v-model="searchKeyword"
-        placeholder="请输入运单号或订单号搜索"
+        :placeholder='$t("请输入运单号或订单号搜索")'
         class="search-input"
         clearable
         @keyup.enter="handleSearch"
@@ -17,30 +17,30 @@
           </el-button>
         </template>
       </el-input>
-      <el-select v-model="shipStatus" placeholder="物流状态" clearable class="status-select" @change="handleSearch">
-        <el-option label="全部" value="" />
-        <el-option label="待揽收" value="pending" />
-        <el-option label="运输中" value="in_transit" />
-        <el-option label="已签收" value="delivered" />
-        <el-option label="异常" value="exception" />
+      <el-select v-model="shipStatus" :placeholder='$t("物流状态")' clearable class="status-select" @change="handleSearch">
+        <el-option :label='$t("全部")' value="" />
+        <el-option :label='$t("待揽收")' value="pending" />
+        <el-option :label='$t("运输中")' value="in_transit" />
+        <el-option :label='$t("已签收")' value="delivered" />
+        <el-option :label='$t("异常")' value="exception" />
       </el-select>
     </div>
 
     <div class="table-container">
       <el-table :data="tableData" style="width: 100%" v-loading="loading">
-        <el-table-column prop="trackingNo" label="运单号" min-width="160">
+        <el-table-column prop="trackingNo" :label='$t("运单号")' min-width="160">
           <template #default="{ row }">{{ row.trackingNo || '-' }}</template>
         </el-table-column>
-        <el-table-column prop="orderNo" label="关联订单号" min-width="160">
+        <el-table-column prop="orderNo" :label='$t("关联订单号")' min-width="160">
           <template #default="{ row }">{{ row.orderNo || '-' }}</template>
         </el-table-column>
-        <el-table-column prop="carrier" label="承运商" min-width="120">
+        <el-table-column prop="carrier" :label='$t("承运商")' min-width="120">
           <template #default="{ row }">{{ row.carrier || '-' }}</template>
         </el-table-column>
-        <el-table-column prop="status" label="物流状态" min-width="110" align="center">
-          <template #default="{ row }">{{ row.status || '-' }}</template>
+        <el-table-column prop="status" :label='$t("物流状态")' min-width="110" align="center">
+          <template #default="{ row }">{{ $t(row.status || '-') }}</template>
         </el-table-column>
-        <el-table-column prop="updated_at" label="更新时间" min-width="160">
+        <el-table-column prop="updated_at" :label='$t("更新时间")' min-width="160">
           <template #default="{ row }">{{ row.updated_at || '-' }}</template>
         </el-table-column>
       </el-table>
@@ -60,6 +60,8 @@
 </template>
 
 <script lang="ts" setup>
+
+
 import { ref } from 'vue'
 
 const loading = ref(false)

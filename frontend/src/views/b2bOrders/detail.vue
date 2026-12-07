@@ -3,41 +3,41 @@
     <div class="detail-header">
       <el-button class="back-btn" @click="goBack">
         <el-icon><ArrowLeft /></el-icon>
-        返回列表
+        {{ $t("返回列表") }}
       </el-button>
       <div class="title-area" v-if="order">
         <span class="title">{{ order.order_no }}</span>
         <el-tag :type="editing ? 'warning' : 'info'" effect="light" size="small">
-          {{ editing ? '编辑中' : '查看' }}
+          {{ editing ? $t("编辑中") : $t("查看") }}
         </el-tag>
       </div>
       <div class="header-actions" v-if="order">
         <template v-if="editing">
-          <el-button @click="cancelEdit">取消</el-button>
-          <el-button type="primary" :loading="saving" @click="save">保存</el-button>
+          <el-button @click="cancelEdit">{{ $t("取消") }}</el-button>
+          <el-button type="primary" :loading="saving" @click="save">{{ $t("保存") }}</el-button>
         </template>
-        <el-button v-else type="primary" plain @click="startEdit">编辑</el-button>
+        <el-button v-else type="primary" plain @click="startEdit">{{ $t("编辑") }}</el-button>
       </div>
     </div>
 
     <div class="detail-body" v-if="order">
       <div class="summary-bar">
         <div class="summary-item">
-          <span class="summary-label">价税合计</span>
+          <span class="summary-label">{{ $t("价税合计") }}</span>
           <span class="summary-value is-primary">{{ formatAmount(order.total_amount) }}</span>
         </div>
         <div class="summary-item">
-          <span class="summary-label">毛利</span>
+          <span class="summary-label">{{ $t("毛利") }}</span>
           <span class="summary-value">{{ formatAmount(order.gross_profit) }}</span>
         </div>
         <div class="summary-item">
-          <span class="summary-label">销售数量</span>
+          <span class="summary-label">{{ $t("销售数量") }}</span>
           <span class="summary-value">
-            {{ formatNumber(order.item_count) }}<em class="summary-unit">件 / {{ order.line_count }} 行</em>
+            {{ formatNumber(order.item_count) }}<em class="summary-unit">{{ $t("件 /") }} {{ order.line_count }} {{ $t("行") }}</em>
           </span>
         </div>
         <div class="summary-item">
-          <span class="summary-label">业务日期</span>
+          <span class="summary-label">{{ $t("业务日期") }}</span>
           <span class="summary-value is-date">{{ order.biz_date || '-' }}</span>
         </div>
       </div>
@@ -45,70 +45,70 @@
       <div class="card-grid">
         <!-- 基本信息 -->
         <section class="section-card span-2">
-          <header class="card-head"><i class="dot"></i>基本信息</header>
+          <header class="card-head"><i class="dot"></i>{{ $t("基本信息") }}</header>
           <div class="card-body">
             <div v-if="!editing" class="field-grid cols-3">
-              <div class="field"><span class="field-label">单据编号</span><span class="field-value">{{ order.order_no }}</span></div>
-              <div class="field"><span class="field-label">单据类型</span><span class="field-value">{{ order.doc_type || '-' }}</span></div>
-              <div class="field"><span class="field-label">单据状态</span><span class="field-value">{{ order.status || '-' }}</span></div>
-              <div class="field"><span class="field-label">部门</span><span class="field-value">{{ order.department || '-' }}</span></div>
-              <div class="field"><span class="field-label">销售业务员</span><span class="field-value">{{ order.sales_person || '-' }}</span></div>
-              <div class="field"><span class="field-label">业务员</span><span class="field-value">{{ order.clerk || '-' }}</span></div>
-              <div class="field"><span class="field-label">供应商</span><span class="field-value">{{ order.supplier || '-' }}</span></div>
-              <div class="field"><span class="field-label">采购订单号</span><span class="field-value">{{ order.purchase_order_no || '-' }}</span></div>
-              <div class="field"><span class="field-label">新老客户</span><span class="field-value">{{ order.customer_type || '-' }}</span></div>
-              <div class="field"><span class="field-label">交货方式</span><span class="field-value">{{ order.delivery_method || '-' }}</span></div>
-              <div class="field"><span class="field-label">创建时间</span><span class="field-value">{{ order.created_time || '-' }}</span></div>
-              <div class="field"><span class="field-label">最后更新</span><span class="field-value">{{ order.updated_at || '-' }}</span></div>
+              <div class="field"><span class="field-label">{{ $t("单据编号") }}</span><span class="field-value">{{ order.order_no }}</span></div>
+              <div class="field"><span class="field-label">{{ $t("单据类型") }}</span><span class="field-value">{{ $t(order.doc_type || '-') }}</span></div>
+              <div class="field"><span class="field-label">{{ $t("单据状态") }}</span><span class="field-value">{{ $t(order.status || '-') }}</span></div>
+              <div class="field"><span class="field-label">{{ $t("部门") }}</span><span class="field-value">{{ order.department || '-' }}</span></div>
+              <div class="field"><span class="field-label">{{ $t("销售业务员") }}</span><span class="field-value">{{ order.sales_person || '-' }}</span></div>
+              <div class="field"><span class="field-label">{{ $t("业务员") }}</span><span class="field-value">{{ order.clerk || '-' }}</span></div>
+              <div class="field"><span class="field-label">{{ $t("供应商") }}</span><span class="field-value">{{ order.supplier || '-' }}</span></div>
+              <div class="field"><span class="field-label">{{ $t("采购订单号") }}</span><span class="field-value">{{ order.purchase_order_no || '-' }}</span></div>
+              <div class="field"><span class="field-label">{{ $t("新老客户") }}</span><span class="field-value">{{ $t(order.customer_type || '-') }}</span></div>
+              <div class="field"><span class="field-label">{{ $t("交货方式") }}</span><span class="field-value">{{ order.delivery_method || '-' }}</span></div>
+              <div class="field"><span class="field-label">{{ $t("创建时间") }}</span><span class="field-value">{{ order.created_time || '-' }}</span></div>
+              <div class="field"><span class="field-label">{{ $t("最后更新") }}</span><span class="field-value">{{ order.updated_at || '-' }}</span></div>
             </div>
 
             <div v-else class="form-grid cols-3">
               <div class="form-item">
-                <label>单据类型</label>
-                <el-select v-model="form.doc_type" filterable allow-create clearable placeholder="请选择">
-                  <el-option v-for="t in options.docTypes" :key="t" :label="t" :value="t" />
+                <label>{{ $t("单据类型") }}</label>
+                <el-select v-model="form.doc_type" filterable allow-create clearable :placeholder='$t("请选择")'>
+                  <el-option v-for="t in options.docTypes" :key="t" :label="$t(t)" :value="t" />
                 </el-select>
               </div>
               <div class="form-item">
-                <label>单据状态</label>
-                <el-select v-model="form.status" filterable allow-create clearable placeholder="请选择">
-                  <el-option v-for="s in options.statuses" :key="s" :label="s" :value="s" />
+                <label>{{ $t("单据状态") }}</label>
+                <el-select v-model="form.status" filterable allow-create clearable :placeholder='$t("请选择")'>
+                  <el-option v-for="s in options.statuses" :key="s" :label="$t(s)" :value="s" />
                 </el-select>
               </div>
               <div class="form-item">
-                <label>部门</label>
-                <el-select v-model="form.department" filterable allow-create clearable placeholder="请选择">
+                <label>{{ $t("部门") }}</label>
+                <el-select v-model="form.department" filterable allow-create clearable :placeholder='$t("请选择")'>
                   <el-option v-for="d in options.departments" :key="d" :label="d" :value="d" />
                 </el-select>
               </div>
               <div class="form-item">
-                <label>销售业务员</label>
-                <el-select v-model="form.sales_person" filterable allow-create clearable placeholder="请选择">
+                <label>{{ $t("销售业务员") }}</label>
+                <el-select v-model="form.sales_person" filterable allow-create clearable :placeholder='$t("请选择")'>
                   <el-option v-for="p in options.salesPeople" :key="p" :label="p" :value="p" />
                 </el-select>
               </div>
               <div class="form-item">
-                <label>业务员</label>
-                <el-input v-model="form.clerk" placeholder="业务员" />
+                <label>{{ $t("业务员") }}</label>
+                <el-input v-model="form.clerk" :placeholder='$t("业务员")' />
               </div>
               <div class="form-item">
-                <label>供应商</label>
-                <el-input v-model="form.supplier" placeholder="供应商" />
+                <label>{{ $t("供应商") }}</label>
+                <el-input v-model="form.supplier" :placeholder='$t("供应商")' />
               </div>
               <div class="form-item">
-                <label>采购订单号</label>
-                <el-input v-model="form.purchase_order_no" placeholder="采购订单号" />
+                <label>{{ $t("采购订单号") }}</label>
+                <el-input v-model="form.purchase_order_no" :placeholder='$t("采购订单号")' />
               </div>
               <div class="form-item">
-                <label>新老客户</label>
-                <el-select v-model="form.customer_type" clearable placeholder="请选择">
-                  <el-option label="新客户" value="新客户" />
-                  <el-option label="老客户" value="老客户" />
+                <label>{{ $t("新老客户") }}</label>
+                <el-select v-model="form.customer_type" clearable :placeholder='$t("请选择")'>
+                  <el-option :label='$t("新客户")' value="新客户" />
+                  <el-option :label='$t("老客户")' value="老客户" />
                 </el-select>
               </div>
               <div class="form-item">
-                <label>交货方式</label>
-                <el-input v-model="form.delivery_method" placeholder="交货方式" />
+                <label>{{ $t("交货方式") }}</label>
+                <el-input v-model="form.delivery_method" :placeholder='$t("交货方式")' />
               </div>
             </div>
           </div>
@@ -116,43 +116,43 @@
 
         <!-- 客户信息 -->
         <section class="section-card">
-          <header class="card-head"><i class="dot"></i>客户信息</header>
+          <header class="card-head"><i class="dot"></i>{{ $t("客户信息") }}</header>
           <div class="card-body">
             <div v-if="!editing" class="field-grid cols-1">
-              <div class="field"><span class="field-label">客户</span><span class="field-value">{{ order.customer || '-' }}</span></div>
-              <div class="field"><span class="field-label">地区</span><span class="field-value">{{ regionText }}</span></div>
-              <div class="field"><span class="field-label">客户来源</span><span class="field-value">{{ order.customer_source || '-' }}</span></div>
-              <div class="field"><span class="field-label">客户邮箱</span><span class="field-value">{{ order.customer_email || '-' }}</span></div>
-              <div class="field"><span class="field-label">发货情况</span><span class="field-value">{{ order.ship_status || '-' }}</span></div>
+              <div class="field"><span class="field-label">{{ $t("客户") }}</span><span class="field-value">{{ order.customer || '-' }}</span></div>
+              <div class="field"><span class="field-label">{{ $t("地区") }}</span><span class="field-value">{{ regionText }}</span></div>
+              <div class="field"><span class="field-label">{{ $t("客户来源") }}</span><span class="field-value">{{ order.customer_source || '-' }}</span></div>
+              <div class="field"><span class="field-label">{{ $t("客户邮箱") }}</span><span class="field-value">{{ order.customer_email || '-' }}</span></div>
+              <div class="field"><span class="field-label">{{ $t("发货情况") }}</span><span class="field-value">{{ order.ship_status || '-' }}</span></div>
             </div>
             <div v-else class="form-grid cols-1">
               <div class="form-item">
-                <label>客户</label>
-                <el-input v-model="form.customer" placeholder="客户名称" />
+                <label>{{ $t("客户") }}</label>
+                <el-input v-model="form.customer" :placeholder='$t("客户名称")' />
               </div>
               <div class="form-item">
-                <label>国家</label>
-                <el-input v-model="form.country" placeholder="国家" />
+                <label>{{ $t("国家") }}</label>
+                <el-input v-model="form.country" :placeholder='$t("国家")' />
               </div>
               <div class="form-item">
-                <label>省份/地区</label>
-                <el-input v-model="form.province" placeholder="省份/地区" />
+                <label>{{ $t("省份/地区") }}</label>
+                <el-input v-model="form.province" :placeholder='$t("省份/地区")' />
               </div>
               <div class="form-item">
-                <label>城市</label>
-                <el-input v-model="form.city" placeholder="城市" />
+                <label>{{ $t("城市") }}</label>
+                <el-input v-model="form.city" :placeholder='$t("城市")' />
               </div>
               <div class="form-item">
-                <label>客户来源</label>
-                <el-input v-model="form.customer_source" placeholder="客户来源" />
+                <label>{{ $t("客户来源") }}</label>
+                <el-input v-model="form.customer_source" :placeholder='$t("客户来源")' />
               </div>
               <div class="form-item">
-                <label>客户邮箱</label>
-                <el-input v-model="form.customer_email" placeholder="客户邮箱" />
+                <label>{{ $t("客户邮箱") }}</label>
+                <el-input v-model="form.customer_email" :placeholder='$t("客户邮箱")' />
               </div>
               <div class="form-item">
-                <label>发货情况</label>
-                <el-input v-model="form.ship_status" placeholder="发货情况" />
+                <label>{{ $t("发货情况") }}</label>
+                <el-input v-model="form.ship_status" :placeholder='$t("发货情况")' />
               </div>
             </div>
           </div>
@@ -160,34 +160,34 @@
 
         <!-- 收货地址 -->
         <section class="section-card">
-          <header class="card-head"><i class="dot"></i>收货地址</header>
+          <header class="card-head"><i class="dot"></i>{{ $t("收货地址") }}</header>
           <div class="card-body">
             <p v-if="!editing" class="remark-text">{{ order.address || '-' }}</p>
-            <el-input v-else v-model="form.address" type="textarea" :rows="5" placeholder="收货人 / 电话 / 地址" />
+            <el-input v-else v-model="form.address" type="textarea" :rows="5" :placeholder='$t("收货人 / 电话 / 地址")' />
           </div>
         </section>
 
         <!-- 备注 -->
         <section class="section-card span-2">
-          <header class="card-head"><i class="dot"></i>订单备注</header>
+          <header class="card-head"><i class="dot"></i>{{ $t("订单备注") }}</header>
           <div class="card-body">
             <p v-if="!editing" class="remark-text">{{ order.remark || '-' }}</p>
-            <el-input v-else v-model="form.remark" type="textarea" :rows="3" placeholder="订单备注" />
+            <el-input v-else v-model="form.remark" type="textarea" :rows="3" :placeholder='$t("订单备注")' />
           </div>
         </section>
 
         <!-- 商品明细 -->
         <section class="section-card span-2">
           <header class="card-head">
-            <i class="dot"></i>商品明细<em class="count">共 {{ items.length }} 行</em>
+            <i class="dot"></i>{{ $t("商品明细") }}<em class="count">{{ $t("共") }} {{ items.length }} {{ $t("行") }}</em>
           </header>
           <div class="card-body">
             <el-table :data="items" border stripe style="width: 100%" size="small">
-              <el-table-column prop="line_no" label="行号" width="66" align="center" />
-              <el-table-column prop="material_no" label="物料编号" min-width="140" show-overflow-tooltip />
-              <el-table-column prop="material_name" label="物料名称" min-width="220" show-overflow-tooltip />
-              <el-table-column prop="spec" label="规格型号" min-width="160" show-overflow-tooltip />
-              <el-table-column label="数量" width="120" align="right">
+              <el-table-column prop="line_no" :label='$t("行号")' width="66" align="center" />
+              <el-table-column prop="material_no" :label='$t("物料编号")' min-width="140" show-overflow-tooltip />
+              <el-table-column prop="material_name" :label='$t("物料名称")' min-width="220" show-overflow-tooltip />
+              <el-table-column prop="spec" :label='$t("规格型号")' min-width="160" show-overflow-tooltip />
+              <el-table-column :label='$t("数量")' width="120" align="right">
                 <template #default="{ row }">
                   <el-input-number
                     v-if="editing"
@@ -201,7 +201,7 @@
                   <span v-else>{{ formatNumber(row.quantity) }}</span>
                 </template>
               </el-table-column>
-              <el-table-column label="销售单价" width="120" align="right">
+              <el-table-column :label='$t("销售单价")' width="120" align="right">
                 <template #default="{ row }">
                   <el-input-number
                     v-if="editing"
@@ -215,7 +215,7 @@
                   <span v-else>{{ formatAmount(row.unit_price) }}</span>
                 </template>
               </el-table-column>
-              <el-table-column label="价税合计" width="130" align="right">
+              <el-table-column :label='$t("价税合计")' width="130" align="right">
                 <template #default="{ row }">
                   <el-input-number
                     v-if="editing"
@@ -229,15 +229,15 @@
                   <span v-else class="amount">{{ formatAmount(row.tax_amount) }}</span>
                 </template>
               </el-table-column>
-              <el-table-column label="毛利" width="110" align="right">
+              <el-table-column :label='$t("毛利")' width="110" align="right">
                 <template #default="{ row }">{{ formatAmount(row.gross_profit) }}</template>
               </el-table-column>
-              <el-table-column label="毛利率" width="90" align="right">
+              <el-table-column :label='$t("毛利率")' width="90" align="right">
                 <template #default="{ row }">{{ formatRate(row.gross_profit_rate) }}</template>
               </el-table-column>
-              <el-table-column label="备注" min-width="200">
+              <el-table-column :label='$t("备注")' min-width="200">
                 <template #default="{ row }">
-                  <el-input v-if="editing" v-model="row.remark" size="small" placeholder="备注" />
+                  <el-input v-if="editing" v-model="row.remark" size="small" :placeholder='$t("备注")' />
                   <span v-else class="ellipsis" :title="row.remark || ''">{{ row.remark || '-' }}</span>
                 </template>
               </el-table-column>
@@ -247,13 +247,15 @@
       </div>
     </div>
 
-    <el-empty v-else-if="!loading" description="订单不存在或已被删除">
-      <el-button type="primary" @click="goBack">返回列表</el-button>
+    <el-empty v-else-if="!loading" :description='$t("订单不存在或已被删除")'>
+      <el-button type="primary" @click="goBack">{{ $t("返回列表") }}</el-button>
     </el-empty>
   </div>
 </template>
 
 <script lang="ts" setup>
+import { t, locale } from '@/i18n';
+
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft } from '@element-plus/icons-vue'
@@ -348,10 +350,10 @@ const save = async () => {
       order.value = res.data
       items.value = (res.data.items || []).map((it: B2bOrderItem) => ({ ...it }))
       editing.value = false
-      ElMessage.success('保存成功')
+      ElMessage.success(t("保存成功"))
     }
   } catch (err: any) {
-    ElMessage.error(err?.response?.data?.message || '保存失败')
+    ElMessage.error(err?.response?.data?.message || t("保存失败"))
   } finally {
     saving.value = false
   }
@@ -361,14 +363,14 @@ const goBack = () => router.push('/b2b-orders')
 
 const formatNumber = (v: unknown) => {
   const n = Number(v)
-  return Number.isFinite(n) ? n.toLocaleString('zh-CN') : '-'
+  return Number.isFinite(n) ? n.toLocaleString(locale.value) : '-'
 }
 
 const formatAmount = (v: unknown) => {
   if (v === null || v === undefined || v === '') return '-'
   const n = Number(v)
   if (!Number.isFinite(n)) return '-'
-  return `¥${n.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  return `¥${n.toLocaleString(locale.value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
 const formatRate = (v: unknown) => {

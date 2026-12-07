@@ -4,8 +4,8 @@
     <aside class="dept-panel" v-loading="deptLoading">
       <div class="panel-head">
         <div>
-          <h2>组织架构</h2>
-          <p>{{ departments.length }} 个部门</p>
+          <h2>{{ $t("组织架构") }}</h2>
+          <p>{{ departments.length }} {{ $t("个部门") }}</p>
         </div>
         <el-button v-if="isSuperAdmin" class="add-btn" @click="openDeptCreate">
           <el-icon><Plus /></el-icon>
@@ -17,7 +17,7 @@
         :class="{ active: selectedDeptId === null }"
         @click="selectDept(null)"
       >
-        <span>全部部门</span>
+        <span>{{ $t("全部部门") }}</span>
       </div>
 
       <el-tree
@@ -49,12 +49,12 @@
       <div class="user-head">
         <div class="head-info">
           <h2>{{ selectedDeptName }}</h2>
-          <p>{{ userTotal }} 名用户{{ selectedDeptId ? '（含下级部门）' : '' }}</p>
+          <p>{{ userTotal }} {{ $t("名用户") }}{{ selectedDeptId ? $t("（含下级部门）") : '' }}</p>
         </div>
         <div class="user-tools">
           <el-input
             v-model="keyword"
-            placeholder="用户名 / 邮箱 / 手机号"
+            :placeholder='$t("用户名 / 邮箱 / 手机号")'
             clearable
             class="search-input"
             @keyup.enter="handleSearch"
@@ -68,14 +68,14 @@
           </el-input>
           <el-button type="primary" class="add-user-btn" @click="openUserCreate">
             <el-icon style="margin-right: 4px;"><Plus /></el-icon>
-            新增用户
+            {{ $t("新增用户") }}
           </el-button>
         </div>
       </div>
 
       <div class="table-wrap">
         <el-table :data="users" v-loading="userLoading" style="width: 100%">
-          <el-table-column prop="username" label="用户名" min-width="130">
+          <el-table-column prop="username" :label='$t("用户名")' min-width="130">
             <template #default="{ row }">
               <div class="user-cell">
                 <span class="avatar">{{ (row.real_name || row.username).charAt(0).toUpperCase() }}</span>
@@ -86,46 +86,46 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column prop="department_name" label="部门" min-width="170">
+          <el-table-column prop="department_name" :label='$t("部门")' min-width="170">
             <template #default="{ row }">{{ row.department_name || '-' }}</template>
           </el-table-column>
-          <el-table-column prop="email" label="邮箱" min-width="170">
+          <el-table-column prop="email" :label='$t("邮箱")' min-width="170">
             <template #default="{ row }">{{ row.email || '-' }}</template>
           </el-table-column>
-          <el-table-column prop="phone" label="手机号" min-width="120">
+          <el-table-column prop="phone" :label='$t("手机号")' min-width="120">
             <template #default="{ row }">{{ row.phone || '-' }}</template>
           </el-table-column>
-          <el-table-column prop="role" label="角色" width="110" align="center">
+          <el-table-column prop="role" :label='$t("角色")' width="110" align="center">
             <template #default="{ row }">
               <el-tag :type="getRoleType(row.role)" effect="light">{{ getRoleText(row.role) }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="status" label="状态" width="90" align="center">
+          <el-table-column prop="status" :label='$t("状态")' width="90" align="center">
             <template #default="{ row }">
               <el-tag :type="row.status === 1 ? 'success' : 'warning'" effect="light">
-                {{ row.status === 1 ? '启用' : '停用' }}
+                {{ row.status === 1 ? $t("启用") : $t("停用") }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="last_login" label="最后登录" min-width="110">
+          <el-table-column prop="last_login" :label='$t("最后登录")' min-width="110">
             <template #default="{ row }">{{ row.last_login ? formatTime(row.last_login) : '-' }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="150" align="center" fixed="right">
+          <el-table-column :label='$t("操作")' width="150" align="center" fixed="right">
             <template #default="{ row }">
               <template v-if="hasRowAction(row)">
                 <template v-if="canOperate(row)">
-                  <span class="op-link" @click="openUserEdit(row)">编辑</span>
+                  <span class="op-link" @click="openUserEdit(row)">{{ $t("编辑") }}</span>
                   <span
                     class="op-link"
                     :class="row.status === 1 ? 'op-link--warning' : 'op-link--success'"
                     @click="handleToggleStatus(row)"
-                  >{{ row.status === 1 ? '停用' : '启用' }}</span>
+                  >{{ row.status === 1 ? $t("停用") : $t("启用") }}</span>
                 </template>
                 <span
                   v-if="isSuperAdmin && row.username !== 'admin'"
                   class="op-link op-link--danger"
                   @click="handleUserDelete(row)"
-                >删除</span>
+                >{{ $t("删除") }}</span>
               </template>
               <span v-else class="op-muted">-</span>
             </template>
@@ -148,16 +148,16 @@
     <!-- 部门弹窗 -->
     <el-dialog
       v-model="deptDialogVisible"
-      :title="editingDeptId ? '编辑部门' : '新增部门'"
+      :title="editingDeptId ? $t('编辑部门') : $t('新增部门')"
       width="520px"
       destroy-on-close
     >
       <el-form ref="deptFormRef" :model="deptForm" :rules="deptRules" label-width="96px">
-        <el-form-item label="部门名称" prop="name">
-          <el-input v-model="deptForm.name" placeholder="请输入部门名称" maxlength="100" />
+        <el-form-item :label='$t("部门名称")' prop="name">
+          <el-input v-model="deptForm.name" :placeholder='$t("请输入部门名称")' maxlength="100" />
         </el-form-item>
-        <el-form-item label="上级部门">
-          <el-select v-model="deptForm.parent_id" placeholder="不选则为顶级部门" clearable class="full">
+        <el-form-item :label='$t("上级部门")'>
+          <el-select v-model="deptForm.parent_id" :placeholder='$t("不选则为顶级部门")' clearable class="full">
             <el-option
               v-for="dept in parentOptions"
               :key="dept.id"
@@ -166,74 +166,74 @@
             />
           </el-select>
         </el-form-item>
-        <el-form-item label="部门管理员">
-          <el-select v-model="deptForm.manager_id" placeholder="可稍后设置" clearable filterable class="full">
+        <el-form-item :label='$t("部门管理员")'>
+          <el-select v-model="deptForm.manager_id" :placeholder='$t("可稍后设置")' clearable filterable class="full">
             <el-option
               v-for="user in managerOptions"
               :key="user.id"
-              :label="`${user.real_name || user.username}（${user.department_name || '无部门'}）`"
+              :label="$t('{p0}（{p1}）', {p0: user.real_name || user.username, p1: user.department_name || $t('无部门')})"
               :value="user.id"
             />
           </el-select>
         </el-form-item>
-        <el-form-item label="排序">
+        <el-form-item :label='$t("排序")'>
           <el-input-number v-model="deptForm.sort_order" :min="0" :max="9999" controls-position="right" />
         </el-form-item>
-        <el-form-item label="状态">
+        <el-form-item :label='$t("状态")'>
           <el-switch
             v-model="deptForm.status"
             :active-value="1"
             :inactive-value="0"
-            active-text="启用"
-            inactive-text="停用"
+            :active-text='$t("启用")'
+            :inactive-text='$t("停用")'
           />
         </el-form-item>
-        <el-form-item label="描述">
+        <el-form-item :label='$t("描述")'>
           <el-input
             v-model="deptForm.description"
             type="textarea"
             :rows="2"
             maxlength="255"
             show-word-limit
-            placeholder="选填，例如负责的平台或业务线"
+            :placeholder='$t("选填，例如负责的平台或业务线")'
           />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="deptDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="deptSubmitting" @click="submitDept">保存</el-button>
+        <el-button @click="deptDialogVisible = false">{{ $t("取消") }}</el-button>
+        <el-button type="primary" :loading="deptSubmitting" @click="submitDept">{{ $t("保存") }}</el-button>
       </template>
     </el-dialog>
 
     <!-- 用户弹窗 -->
     <el-dialog
       v-model="userDialogVisible"
-      :title="editingUserId ? '编辑用户' : '新增用户'"
+      :title="editingUserId ? $t('编辑用户') : $t('新增用户')"
       width="560px"
       destroy-on-close
     >
       <el-form ref="userFormRef" :model="userForm" :rules="userRules" label-width="96px">
-        <el-form-item label="用户名" prop="username">
-          <el-input v-model="userForm.username" placeholder="请输入用户名" :disabled="!!editingUserId" />
+        <el-form-item :label='$t("用户名")' prop="username">
+          <el-input v-model="userForm.username" :placeholder='$t("请输入用户名")' :disabled="!!editingUserId" />
         </el-form-item>
-        <el-form-item label="密码" :prop="editingUserId ? '' : 'password'" :required="!editingUserId">
+        <el-form-item :label='$t("密码")' :prop="editingUserId ? '' : 'password'" :required="!editingUserId">
           <el-input
             v-model="userForm.password"
             type="password"
             show-password
-            :placeholder="editingUserId ? '留空则不修改密码' : '请输入密码'"
+            :placeholder="editingUserId ? $t('留空则不修改密码') : $t('请输入密码')"
           />
         </el-form-item>
-        <el-form-item label="确认密码" :prop="editingUserId ? '' : 'confirmPassword'" :required="!editingUserId">
+        <el-form-item :label='$t("确认密码")' :prop="editingUserId ? '' : 'confirmPassword'" :required="!editingUserId">
           <el-input
             v-model="userForm.confirmPassword"
             type="password"
             show-password
-            :placeholder="editingUserId ? '留空则不修改密码' : '请再次输入密码'"
+            :placeholder="editingUserId ? $t('留空则不修改密码') : $t('请再次输入密码')"
           />
         </el-form-item>
-        <el-form-item label="所属部门" prop="department_id">
-          <el-select v-model="userForm.department_id" placeholder="请选择部门" class="full" :disabled="isDeptAdmin">
+        <el-form-item :label='$t("所属部门")' prop="department_id">
+          <el-select v-model="userForm.department_id" :placeholder='$t("请选择部门")' class="full" :disabled="isDeptAdmin">
             <el-option
               v-for="dept in flatDepartments"
               :key="dept.id"
@@ -242,36 +242,38 @@
             />
           </el-select>
         </el-form-item>
-        <el-form-item label="真实姓名">
-          <el-input v-model="userForm.real_name" placeholder="请输入真实姓名" />
+        <el-form-item :label='$t("真实姓名")'>
+          <el-input v-model="userForm.real_name" :placeholder='$t("请输入真实姓名")' />
         </el-form-item>
-        <el-form-item label="邮箱">
-          <el-input v-model="userForm.email" placeholder="请输入邮箱" />
+        <el-form-item :label='$t("邮箱")'>
+          <el-input v-model="userForm.email" :placeholder='$t("请输入邮箱")' />
         </el-form-item>
-        <el-form-item label="手机号">
-          <el-input v-model="userForm.phone" placeholder="请输入手机号" />
+        <el-form-item :label='$t("手机号")'>
+          <el-input v-model="userForm.phone" :placeholder='$t("请输入手机号")' />
         </el-form-item>
-        <el-form-item label="角色">
+        <el-form-item :label='$t("角色")'>
           <el-select v-model="userForm.role" class="full" :disabled="!isSuperAdmin">
-            <el-option v-for="item in availableRoles" :key="item.name" :label="item.display_name" :value="item.name" />
+            <el-option v-for="item in availableRoles" :key="item.name" :label="item.is_system ? $t(item.display_name) : item.display_name" :value="item.name" />
           </el-select>
         </el-form-item>
-        <el-form-item label="状态">
+        <el-form-item :label='$t("状态")'>
           <el-select v-model="userForm.status" class="full">
-            <el-option label="启用" :value="1" />
-            <el-option label="停用" :value="0" />
+            <el-option :label='$t("启用")' :value="1" />
+            <el-option :label='$t("停用")' :value="0" />
           </el-select>
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="userDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="userSubmitting" @click="submitUser">保存</el-button>
+        <el-button @click="userDialogVisible = false">{{ $t("取消") }}</el-button>
+        <el-button type="primary" :loading="userSubmitting" @click="submitUser">{{ $t("保存") }}</el-button>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
+import { t } from '@/i18n';
+
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Edit, Delete, Search } from '@element-plus/icons-vue'
@@ -325,8 +327,8 @@ const currentUser = (() => {
 
 const isSuperAdmin = computed(() => currentUser.role === 'super_admin')
 const isDeptAdmin = computed(() => currentUser.role === 'dept_admin')
-const roleOptions = ref<{ name: string; display_name: string }[]>([])
-const availableRoles = computed(() => isSuperAdmin.value ? roleOptions.value : [{ name: 'user', display_name: '普通用户' }])
+const roleOptions = ref<{ name: string; display_name: string; is_system?: number }[]>([])
+const availableRoles = computed(() => isSuperAdmin.value ? roleOptions.value : [{ name: 'user', display_name: '普通用户', is_system: 1 }])
 
 // ===== 部门 =====
 const departments = ref<Department[]>([])
@@ -390,9 +392,9 @@ const flatDepartments = computed(() => {
 })
 
 const selectedDeptName = computed(() => {
-  if (selectedDeptId.value === null) return '全部用户'
+  if (selectedDeptId.value === null) return t('全部用户')
   const dept = departments.value.find((d) => d.id === selectedDeptId.value)
-  return dept ? dept.name : '全部用户'
+  return dept ? dept.name : t('全部用户')
 })
 
 const fetchDepartments = async () => {
@@ -403,10 +405,10 @@ const fetchDepartments = async () => {
       departments.value = Array.isArray(res.data.data) ? res.data.data : []
       expandedKeys.value = departments.value.filter((d) => !d.parent_id).map((d) => d.id)
     } else {
-      ElMessage.error(res.data?.message || '获取部门列表失败')
+      ElMessage.error(res.data?.message || t("获取部门列表失败"))
     }
   } catch (error: any) {
-    ElMessage.error(error?.response?.data?.message || '获取部门列表失败')
+    ElMessage.error(error?.response?.data?.message || t("获取部门列表失败"))
   } finally {
     deptLoading.value = false
   }
@@ -436,7 +438,7 @@ const deptForm = ref({
   status: 1
 })
 const deptRules = {
-  name: [{ required: true, message: '请输入部门名称', trigger: 'blur' }]
+  name: [{ required: true, get message() { return t("请输入部门名称") }, trigger: 'blur' }]
 }
 
 const parentOptions = computed(() =>
@@ -492,17 +494,17 @@ const submitDept = async () => {
       : await createDepartment(payload)
 
     if (res.data?.code === 200) {
-      ElMessage.success(editingDeptId.value ? '部门更新成功' : '部门创建成功')
+      ElMessage.success(editingDeptId.value ? t("部门更新成功") : t("部门创建成功"))
       deptDialogVisible.value = false
       await fetchDepartments()
       if (!editingDeptId.value && res.data.data?.id) {
         selectDept(res.data.data.id)
       }
     } else {
-      ElMessage.error(res.data?.message || '保存失败')
+      ElMessage.error(res.data?.message || t("保存失败"))
     }
   } catch (error: any) {
-    ElMessage.error(error?.response?.data?.message || '保存失败')
+    ElMessage.error(error?.response?.data?.message || t("保存失败"))
   } finally {
     deptSubmitting.value = false
   }
@@ -510,23 +512,23 @@ const submitDept = async () => {
 
 const handleDeptDelete = (row: Department) => {
   ElMessageBox.confirm(
-    `确定删除部门「${row.name}」吗？部门下存在用户或子部门时无法删除。`,
-    '删除确认',
-    { confirmButtonText: '确定删除', cancelButtonText: '取消', type: 'warning' }
+    t("确定删除部门「{p0}」吗？部门下存在用户或子部门时无法删除。", {p0: row.name}),
+    t("删除确认"),
+    { confirmButtonText: t("确定删除"), cancelButtonText: t("取消"), type: 'warning' }
   )
     .then(async () => {
       try {
         const res = await deleteDepartment(row.id)
         if (res.data?.code === 200) {
-          ElMessage.success('部门删除成功')
+          ElMessage.success(t("部门删除成功"))
           if (selectedDeptId.value === row.id) selectedDeptId.value = null
           await fetchDepartments()
           await fetchUsers()
         } else {
-          ElMessage.error(res.data?.message || '删除失败')
+          ElMessage.error(res.data?.message || t("删除失败"))
         }
       } catch (error: any) {
-        ElMessage.error(error?.response?.data?.message || '删除失败')
+        ElMessage.error(error?.response?.data?.message || t("删除失败"))
       }
     })
     .catch(() => {})
@@ -557,12 +559,12 @@ const fetchUsers = async () => {
       users.value = Array.isArray(body.data?.list) ? body.data.list : []
       userTotal.value = body.data?.total || 0
     } else {
-      ElMessage.error(body?.message || '获取用户列表失败')
+      ElMessage.error(body?.message || t("获取用户列表失败"))
       users.value = []
       userTotal.value = 0
     }
   } catch (error: any) {
-    ElMessage.error(error?.response?.data?.message || '获取用户列表失败')
+    ElMessage.error(error?.response?.data?.message || t("获取用户列表失败"))
     users.value = []
     userTotal.value = 0
   } finally {
@@ -600,7 +602,8 @@ const getRoleText = (role: string) => {
     material_admin: '素材管理员',
     user: '普通用户'
   }
-  return roleOptions.value.find(item => item.name === role)?.display_name || map[role] || role
+  const item = roleOptions.value.find(item => item.name === role)
+  return item ? (item.is_system ? t(item.display_name) : item.display_name) : t(map[role] || role)
 }
 
 const getRoleType = (role: string) => {
@@ -647,7 +650,7 @@ const userForm = ref({
 })
 
 const userRules = {
-  username: [{ required: true, message: '请输入用户名', trigger: 'blur' }]
+  username: [{ required: true, get message() { return t("请输入用户名") }, trigger: 'blur' }]
 }
 
 const openUserCreate = () => {
@@ -694,15 +697,15 @@ const submitUser = async () => {
 
   const form = userForm.value
   if (!editingUserId.value && !form.password) {
-    ElMessage.error('请输入密码')
+    ElMessage.error(t("请输入密码"))
     return
   }
   if (!editingUserId.value && form.password !== form.confirmPassword) {
-    ElMessage.error('两次输入的密码不一致')
+    ElMessage.error(t("两次输入的密码不一致"))
     return
   }
   if (!form.department_id) {
-    ElMessage.error('请选择所属部门')
+    ElMessage.error(t("请选择所属部门"))
     return
   }
 
@@ -724,14 +727,14 @@ const submitUser = async () => {
       : await createUser(payload)
 
     if (res.data?.code === 200) {
-      ElMessage.success(editingUserId.value ? '用户更新成功' : '用户创建成功')
+      ElMessage.success(editingUserId.value ? t("用户更新成功") : t("用户创建成功"))
       userDialogVisible.value = false
       await Promise.all([fetchUsers(), fetchDepartments(), fetchManagerOptions()])
     } else {
-      ElMessage.error(res.data?.message || '保存失败')
+      ElMessage.error(res.data?.message || t("保存失败"))
     }
   } catch (error: any) {
-    ElMessage.error(error?.response?.data?.message || '保存失败')
+    ElMessage.error(error?.response?.data?.message || t("保存失败"))
   } finally {
     userSubmitting.value = false
   }
@@ -740,21 +743,21 @@ const submitUser = async () => {
 const handleToggleStatus = (row: UserRow) => {
   const nextStatus = row.status === 1 ? 0 : 1
   ElMessageBox.confirm(
-    nextStatus === 0 ? '确定要停用该用户吗？' : '确定要启用该用户吗？',
-    '确认操作',
-    { confirmButtonText: '确定', cancelButtonText: '取消', type: nextStatus === 0 ? 'warning' : 'info' }
+    nextStatus === 0 ? t("确定要停用该用户吗？") : t("确定要启用该用户吗？"),
+    t("确认操作"),
+    { confirmButtonText: t("确定"), cancelButtonText: t("取消"), type: nextStatus === 0 ? 'warning' : 'info' }
   )
     .then(async () => {
       try {
         const res = await updateUserStatus(row.id, { status: nextStatus })
         if (res.data?.code === 200) {
           row.status = nextStatus
-          ElMessage.success(res.data.message || '操作成功')
+          ElMessage.success(res.data.message || t("操作成功"))
         } else {
-          ElMessage.error(res.data?.message || '操作失败')
+          ElMessage.error(res.data?.message || t("操作失败"))
         }
       } catch (error: any) {
-        ElMessage.error(error?.response?.data?.message || '操作失败')
+        ElMessage.error(error?.response?.data?.message || t("操作失败"))
       }
     })
     .catch(() => {})
@@ -762,21 +765,21 @@ const handleToggleStatus = (row: UserRow) => {
 
 const handleUserDelete = (row: UserRow) => {
   ElMessageBox.confirm(
-    `确定删除用户「${row.username}」吗？此操作无法撤销。`,
-    '删除确认',
-    { confirmButtonText: '确定删除', cancelButtonText: '取消', type: 'warning' }
+    t("确定删除用户「{p0}」吗？此操作无法撤销。", {p0: row.username}),
+    t("删除确认"),
+    { confirmButtonText: t("确定删除"), cancelButtonText: t("取消"), type: 'warning' }
   )
     .then(async () => {
       try {
         const res = await deleteUser(row.id)
         if (res.data?.code === 200) {
-          ElMessage.success('用户删除成功')
+          ElMessage.success(t("用户删除成功"))
           await Promise.all([fetchUsers(), fetchDepartments()])
         } else {
-          ElMessage.error(res.data?.message || '删除失败')
+          ElMessage.error(res.data?.message || t("删除失败"))
         }
       } catch (error: any) {
-        ElMessage.error(error?.response?.data?.message || '删除失败')
+        ElMessage.error(error?.response?.data?.message || t("删除失败"))
       }
     })
     .catch(() => {})
@@ -786,7 +789,7 @@ onMounted(async () => {
   try {
     const { data } = await request.get('/api/roles')
     roleOptions.value = data.data
-  } catch { ElMessage.error('角色列表加载失败，请刷新重试') }
+  } catch { ElMessage.error(t("角色列表加载失败，请刷新重试")) }
   await fetchDepartments()
   await Promise.all([fetchUsers(), fetchManagerOptions()])
 })
