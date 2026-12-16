@@ -1,4 +1,5 @@
 const db = require('../config/db');
+const { ensureB2bSchema, COLUMNS } = require('../services/b2b-excel.service');
 
 // B端销售订单控制器
 // 数据由 scripts/import-b2b-orders.js 从金蝶月报 Excel 导入，此处提供查询与有限编辑
@@ -12,7 +13,7 @@ const LIST_COLUMNS = [
   'customer', 'delivery_method', 'country', 'province', 'city',
   'customer_source', 'ship_status', 'customer_email',
   'line_count', 'item_count', 'total_amount', 'untaxed_amount',
-  'purchase_amount', 'refund_amount', 'gross_profit', 'currency', 'remark',
+  'purchase_amount', 'refund_amount', 'gross_profit', 'order_profit', 'source_file', 'currency', 'remark',
   "DATE_FORMAT(created_at, '%Y-%m-%d %H:%i:%s') AS created_at",
   "DATE_FORMAT(updated_at, '%Y-%m-%d %H:%i:%s') AS updated_at"
 ];
@@ -30,6 +31,7 @@ const EDITABLE_ITEM_FIELDS = ['quantity', 'unit_price', 'tax_amount', 'remark'];
 
 exports.getOrders = async (req, res) => {
   try {
+    await ensureB2bSchema(db);
     const page = Math.max(parseInt(req.query.page) || 1, 1);
     const pageSize = Math.min(Math.max(parseInt(req.query.pageSize) || 10, 1), 100);
     const offset = (page - 1) * pageSize;
@@ -39,9 +41,9 @@ exports.getOrders = async (req, res) => {
     const params = [];
 
     if (keyword) {
-      conditions.push('(order_no LIKE ? OR purchase_order_no LIKE ? OR customer LIKE ? OR address LIKE ? OR sales_person LIKE ?)');
+      conditions.push('(order_no LIKE ? OR purchase_order_no LIKE ? OR customer LIKE ? OR address LIKE ? OR sales_person LIKE ? OR EXISTS (SELECT 1 FROM b2b_order_items search_item WHERE search_item.order_id = b2b_orders.id AND (search_item.material_no LIKE ? OR search_item.material_name LIKE ?)))');
       const kw = `%${keyword}%`;
-      params.push(kw, kw, kw, kw, kw);
+      params.push(kw, kw, kw, kw, kw, kw, kw);
     }
     if (department) {
       conditions.push('department = ?');
@@ -71,7 +73,7 @@ exports.getOrders = async (req, res) => {
     const whereSql = conditions.length ? 'WHERE ' + conditions.join(' AND ') : '';
 
     const [[summary]] = await db.query(
-      `SELECT COUNT(*) AS total, COALESCE(SUM(total_amount), 0) AS amount, COALESCE(SUM(item_count), 0) AS quantity
+      `SELECT COUNT(*) AS total, COALESCE(SUM(total_amount), 0) AS amount, COALESCE(SUM(item_count), 0) AS quantity, COALESCE(SUM(line_count),0) AS total_lines, COALESCE(SUM(order_profit),0) AS orderProfit
        FROM b2b_orders ${whereSql}`,
       params
     );
@@ -93,7 +95,8 @@ exports.getOrders = async (req, res) => {
         summary: {
           total: summary.total,
           amount: Number(summary.amount),
-          quantity: Number(summary.quantity)
+          quantity: Number(summary.quantity),
+          lines: Number(summary.total_lines), orderProfit: summary.orderProfit
         }
       }
     });
@@ -105,6 +108,7 @@ exports.getOrders = async (req, res) => {
 
 exports.getOptions = async (_req, res) => {
   try {
+    await ensureB2bSchema(db);
     const distinct = async (column) => {
       const [rows] = await db.query(
         `SELECT DISTINCT \`${column}\` AS v FROM b2b_orders WHERE \`${column}\` IS NOT NULL AND \`${column}\` <> '' ORDER BY v`
@@ -129,13 +133,14 @@ exports.getOptions = async (_req, res) => {
 };
 
 async function loadDetail(id) {
+  await ensureB2bSchema(db);
   const [orders] = await db.query(
     `SELECT id, order_no, DATE_FORMAT(biz_date, '%Y-%m-%d') AS biz_date, doc_type, supplier,
             status, department, sales_person, clerk, purchase_order_no, customer_type,
             DATE_FORMAT(created_time, '%Y-%m-%d %H:%i:%s') AS created_time,
             customer, delivery_method, address, country, province, city, customer_source,
             ship_status, customer_email, line_count, item_count, total_amount, untaxed_amount,
-            purchase_amount, refund_amount, gross_profit, currency, remark,
+            purchase_amount, refund_amount, gross_profit, order_profit, source_file, currency, remark,
             DATE_FORMAT(created_at, '%Y-%m-%d %H:%i:%s') AS created_at,
             DATE_FORMAT(updated_at, '%Y-%m-%d %H:%i:%s') AS updated_at
      FROM b2b_orders WHERE id = ?`,
@@ -144,10 +149,10 @@ async function loadDetail(id) {
   if (!orders.length) return null;
 
   const [items] = await db.query(
-    `SELECT * FROM b2b_order_items WHERE order_id = ? ORDER BY CAST(line_no AS UNSIGNED)`,
+    `SELECT * FROM b2b_order_items WHERE order_id = ? ORDER BY COALESCE(source_row, 2147483647), CAST(line_no AS UNSIGNED)`,
     [id]
   );
-  return { ...orders[0], items };
+  return { ...orders[0], items: items.map(item => ({ ...item, source: item.raw_data ? JSON.parse(item.raw_data) : null })), columns: COLUMNS };
 }
 
 exports.getOrderById = async (req, res) => {
@@ -164,6 +169,7 @@ exports.getOrderById = async (req, res) => {
 };
 
 exports.updateOrder = async (req, res) => {
+  await ensureB2bSchema(db);
   const conn = await db.getConnection();
   try {
     const id = req.params.id;
@@ -212,14 +218,15 @@ exports.updateOrder = async (req, res) => {
          o.line_count = (SELECT COUNT(*) FROM b2b_order_items WHERE order_id = o.id),
          o.item_count = (SELECT COALESCE(SUM(quantity), 0) FROM b2b_order_items WHERE order_id = o.id),
          o.total_amount = (SELECT COALESCE(SUM(tax_amount), 0) FROM b2b_order_items WHERE order_id = o.id),
-         o.untaxed_amount = (SELECT COALESCE(SUM(untaxed_total), 0) FROM b2b_order_items WHERE order_id = o.id),
          o.purchase_amount = (SELECT COALESCE(SUM(purchase_total), 0) FROM b2b_order_items WHERE order_id = o.id),
          o.refund_amount = (SELECT COALESCE(SUM(return_amount), 0) FROM b2b_order_items WHERE order_id = o.id),
-         o.gross_profit = (SELECT COALESCE(SUM(gross_profit), 0) FROM b2b_order_items WHERE order_id = o.id)
+         o.gross_profit = (SELECT COALESCE(SUM(gross_profit), 0) FROM b2b_order_items WHERE order_id = o.id),
+         o.order_profit = (SELECT COALESCE(SUM(order_profit), 0) FROM b2b_order_items WHERE order_id = o.id)
        WHERE o.id = ?`,
       [id]
     );
 
+    await conn.query('UPDATE b2b_orders SET source_hash = NULL WHERE id = ?', [id]);
     await conn.commit();
     conn.release();
 
@@ -233,4 +240,32 @@ exports.updateOrder = async (req, res) => {
     console.error('更新B端订单失败：', error);
     res.status(500).json({ code: 500, message: '服务器内部错误', error: error.message });
   }
+};
+
+// Excel view uses the immutable source cells, including blanks and line-specific
+// headers. The normal order editor remains separate from this source snapshot.
+exports.getExcelRows = async (req, res) => {
+  try {
+    await ensureB2bSchema(db);
+    const page = Math.max(parseInt(req.query.page) || 1, 1);
+    const pageSize = Math.min(Math.max(parseInt(req.query.pageSize) || 50, 1), 200);
+    const conditions = [], params = [];
+    for (const [query, column] of Object.entries({department:'department',docType:'doc_type',status:'status',salesPerson:'sales_person'})) {
+      if (req.query[query]) { conditions.push(`o.${column} = ?`); params.push(req.query[query]); }
+    }
+    if (req.query.startDate) { conditions.push('o.biz_date >= ?'); params.push(req.query.startDate); }
+    if (req.query.endDate) { conditions.push('o.biz_date <= ?'); params.push(req.query.endDate); }
+    if (req.query.keyword) {
+      conditions.push('(o.order_no LIKE ? OR o.customer LIKE ? OR EXISTS (SELECT 1 FROM b2b_order_items search_item WHERE search_item.order_id=o.id AND (search_item.material_no LIKE ? OR search_item.material_name LIKE ?)) OR o.purchase_order_no LIKE ? OR o.address LIKE ? OR o.sales_person LIKE ?)');
+      params.push(...Array(7).fill(`%${req.query.keyword}%`));
+    }
+    const where = conditions.length ? 'WHERE ' + conditions.join(' AND ') : '';
+    const from = 'FROM b2b_order_items i JOIN b2b_orders o ON o.id=i.order_id';
+    const [[count]] = await db.query(`SELECT COUNT(*) AS total ${from} ${where}`, params);
+    const [rows] = await db.query(`SELECT i.*, o.source_file ${from} ${where} ORDER BY o.source_file, COALESCE(i.source_row,2147483647), i.id LIMIT ? OFFSET ?`, [...params, pageSize, (page-1)*pageSize]);
+    const [files] = await db.query('SELECT file_hash, file_name, source_data, imported_at FROM b2b_import_files ORDER BY imported_at DESC');
+    res.json({code:200,data:{columns:COLUMNS, total:count.total, page, pageSize,
+      list:rows.map(row => ({id:row.id, order_id:row.order_id, order_no:row.order_no, source:row.raw_data ? JSON.parse(row.raw_data) : null})),
+      files:files.map(file => ({name:file.file_name,hash:file.file_hash,importedAt:file.imported_at,...JSON.parse(file.source_data)}))}});
+  } catch(error) { res.status(500).json({code:500,message:'读取 Excel 明细失败：'+error.message}); }
 };

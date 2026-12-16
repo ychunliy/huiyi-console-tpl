@@ -1,0 +1,23 @@
+{
+  "time": "2026-12-16T08:01:38.750Z",
+  "organization": "110",
+  "window": {
+    "start": "2026-09-18",
+    "end": "2026-12-16",
+    "endExclusive": "2026-12-17"
+  },
+  "sourceOrders": 1380,
+  "sourceLines": 3414,
+  "sourceInventoryMatched": true,
+  "repeatedDownloadMatched": true,
+  "duplicateOrders": 0,
+  "duplicateLines": 0,
+  "sha256": "a98cc80e47fb73537947760306cf228c5de8b2235bfcb6c5c11fd02ec05c213c",
+  "full42FieldMappingVerified": false,
+  "databaseModified": false,
+  "matchedBaselineLines": 3357,
+  "absentBaselineLines": 0,
+  "writeReady": false,
+  "blocker": "42-column mapping and calculated display rules are not fully verified",
+  "localDetailDirectory": "backend/u9-diagnostics.local/run-2026-12-16T07-57-49-448Z/"
+}

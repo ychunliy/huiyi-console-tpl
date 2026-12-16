@@ -15,6 +15,8 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { createHash } = require('node:crypto');
+const { decimalSum, buildB2bSchemaSql } = require('../services/b2b-excel.service');
 const {
   parseB2bWorkbook,
   saveB2bOrders,
@@ -24,7 +26,6 @@ const {
 
 const DEFAULT_XLSX = 'D:\\TraeWork Data\\B端订单\\10月B端月报销售订单数据.xlsx';
 const DEFAULT_SQL_DIR = 'D:\\myCode\\huiyi\\DataSync\\订单SQL导入';
-const MIGRATION_SQL = path.join(__dirname, '..', 'db', 'migrations', '2026-11-10_create_b2b_orders.sql');
 
 // ---------- 参数解析 ----------
 const argv = process.argv.slice(2);
@@ -33,48 +34,47 @@ const sqlOutIdx = argv.indexOf('--sql-out');
 const sqlOutArg = sqlOutIdx >= 0 ? argv[sqlOutIdx + 1] : null;
 const noSql = argv.includes('--no-sql');
 
-const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 // ---------- 生成线上导入 SQL ----------
 const sqlEscape = (v) => {
   if (v === null || v === undefined) return 'NULL';
   if (typeof v === 'number') return String(v);
-  return `'${String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n').replace(/\r/g, '')}'`;
+  return `'${String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\0/g, '\\0')}'`;
 };
 
-function buildSql(orders) {
-  const migration = fs.readFileSync(MIGRATION_SQL, 'utf8');
+function buildSql(orders, source) {
   const lines = [
     '-- B端销售订单导入（console-backend）',
     `-- 生成时间: ${new Date().toISOString()}`,
-    '-- 说明: 仅创建/写入 b2b_orders、b2b_order_items 两张表，不影响 C 端 orders 及其他业务表',
+    '-- 说明: 升级 B 端表结构并写入订单、原始行及文件合计',
     '',
     'SET NAMES utf8mb4;',
-    'SET FOREIGN_KEY_CHECKS = 0;',
     '',
-    migration.trim(),
+    buildB2bSchemaSql(),
+    'START TRANSACTION;',
     ''
   ];
 
   for (const o of orders) {
     lines.push(
-      `REPLACE INTO \`b2b_orders\` (${B2B_ORDER_FIELDS.map((f) => `\`${f}\``).join(', ')}) VALUES (${B2B_ORDER_FIELDS.map((f) => sqlEscape(o[f])).join(', ')});`
+      `INSERT INTO \`b2b_orders\` (${B2B_ORDER_FIELDS.map((f) => `\`${f}\``).join(', ')}) VALUES (${B2B_ORDER_FIELDS.map((f) => sqlEscape(o[f])).join(', ')}) ON DUPLICATE KEY UPDATE ${B2B_ORDER_FIELDS.filter(f => f !== 'order_no').map(f => `\`${f}\`=VALUES(\`${f}\`)`).join(', ')};`
     );
   }
 
   lines.push('');
 
   for (const o of orders) {
+    lines.push(`DELETE FROM b2b_order_items WHERE order_no=${sqlEscape(o.order_no)};`);
     for (const it of o.items) {
       const values = B2B_ITEM_FIELDS.map((f) => sqlEscape(it[f]));
       const orderIdExpr = `(SELECT id FROM b2b_orders WHERE order_no = ${sqlEscape(o.order_no)} LIMIT 1)`;
       lines.push(
-        `REPLACE INTO \`b2b_order_items\` (\`order_id\`, ${B2B_ITEM_FIELDS.map((f) => `\`${f}\``).join(', ')}) VALUES (${[orderIdExpr, ...values].join(', ')});`
+        `INSERT INTO \`b2b_order_items\` (\`order_id\`, ${B2B_ITEM_FIELDS.map((f) => `\`${f}\``).join(', ')}) VALUES (${[orderIdExpr, ...values].join(', ')});`
       );
     }
   }
 
-  lines.push('', 'SET FOREIGN_KEY_CHECKS = 1;', '');
+  lines.push(`INSERT INTO b2b_import_files (file_hash,file_name,source_data) VALUES (${sqlEscape(source.hash)},${sqlEscape(source.fileName)},${sqlEscape(JSON.stringify(source.metadata))}) ON DUPLICATE KEY UPDATE source_data=VALUES(source_data),file_name=VALUES(file_name);`, 'COMMIT;', '');
   return lines.join('\n');
 }
 
@@ -83,19 +83,21 @@ function buildSql(orders) {
   try {
     console.log(`📖 读取: ${inputFile}`);
     if (!fs.existsSync(inputFile)) throw new Error(`Excel 文件不存在：${inputFile}`);
-    const orders = parseB2bWorkbook(fs.readFileSync(inputFile));
+    const buffer = fs.readFileSync(inputFile);
+    const orders = parseB2bWorkbook(buffer, path.basename(inputFile));
+    const source = {hash:createHash('sha256').update(buffer).digest('hex'),fileName:path.basename(inputFile),metadata:orders.source};
     const itemCount = orders.reduce((n, o) => n + o.items.length, 0);
-    const totalAmount = round2(orders.reduce((n, o) => n + o.total_amount, 0));
+    const totalAmount = decimalSum(orders.map(o => o.total_amount));
     console.log(`✅ 解析完成: 订单 ${orders.length} 单 / 明细 ${itemCount} 行 / 价税合计 ${totalAmount}`);
 
-    const insertedItems = await saveB2bOrders(orders);
+    const insertedItems = await saveB2bOrders(orders, [source]);
     console.log(`✅ 已写入本地库: 订单 ${orders.length} 单 / 明细 ${insertedItems} 行`);
 
     if (!noSql) {
       const month = (orders.map((o) => o.biz_date).filter(Boolean).sort().pop() || '').slice(0, 7) || 'unknown';
       const outFile = sqlOutArg || path.join(DEFAULT_SQL_DIR, `b2b_orders_${month}.sql`);
       fs.mkdirSync(path.dirname(outFile), { recursive: true });
-      fs.writeFileSync(outFile, buildSql(orders), 'utf8');
+      fs.writeFileSync(outFile, buildSql(orders, source), 'utf8');
       console.log(`✅ 线上导入 SQL 已生成: ${outFile} (${(fs.statSync(outFile).size / 1024).toFixed(1)} KB)`);
     }
 

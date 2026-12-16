@@ -6,7 +6,7 @@
         <span class="value">{{ summary.total }}<em>{{ $t("单") }}</em></span>
       </div>
       <div class="summary-cell">
-        <span class="label">{{ $t("价税合计") }}</span>
+        <span class="label">{{ $t("含税销售额") }}</span>
         <span class="value is-primary">{{ formatAmount(summary.amount) }}</span>
       </div>
       <div class="summary-cell">
@@ -22,7 +22,7 @@
     <div class="search-area">
       <el-input
         v-model="searchKeyword"
-        :placeholder='$t("单据编号 / 采购单号 / 客户 / 收货地址 / 业务员")'
+        placeholder="单据编号 / 采购单号 / 客户 / 物料 / 业务员"
         class="search-input"
         clearable
         @keyup.enter="handleSearch"
@@ -62,7 +62,15 @@
       <el-button type="primary" class="import-btn" @click="importVisible = true">{{ $t("导入") }}</el-button>
     </div>
 
-    <div class="table-container">
+    <div class="view-switch">
+      <el-radio-group v-model="viewMode">
+        <el-radio-button value="excel">Excel 全部字段</el-radio-button>
+        <el-radio-button value="orders">订单汇总</el-radio-button>
+      </el-radio-group>
+      <span>{{ summary.lines.toLocaleString() }} 行明细 · 订单总利润 {{ formatExact(summary.orderProfit) }}</span>
+    </div>
+    <B2bExcelTable v-if="viewMode === 'excel'" :filters="excelFilters" :revision="excelRevision" />
+    <div v-else class="table-container">
       <el-table :data="tableData" style="width: 100%" v-loading="loading" @row-click="goDetail">
         <el-table-column prop="order_no" :label='$t("单据编号")' min-width="155" show-overflow-tooltip>
           <template #default="{ row }">
@@ -139,10 +147,13 @@ import { locale } from '@/i18n';
 
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { getB2bOrderList, getB2bOrderOptions, type B2bOrderListItem, type B2bOrderOptions } from '@/api/b2bOrder'
+import { getB2bOrderList, getB2bOrderOptions, type B2bOrderListItem, type B2bOrderOptions, type B2bOrderListParams } from '@/api/b2bOrder'
 import OrderImportDialog from '@/components/OrderImportDialog.vue'
+import B2bExcelTable from '@/components/B2bExcelTable.vue'
 
 const router = useRouter()
+const viewMode = ref('excel')
+const excelRevision = ref(0)
 
 const loading = ref(false)
 const importVisible = ref(false)
@@ -157,7 +168,9 @@ const statusFilter = ref('')
 const salesFilter = ref('')
 const dateRange = ref<[string, string] | ''>('')
 
-const summary = reactive({ total: 0, amount: 0, quantity: 0 })
+const summary = reactive({ total: 0, amount: 0, quantity: 0, lines: 0, orderProfit: '0' })
+const excelFilters = ref<B2bOrderListParams>({})
+const formatExact = (v: unknown) => v == null ? '-' : Number(v).toLocaleString(locale.value, {maximumFractionDigits:14})
 const options = reactive<B2bOrderOptions>({ departments: [], docTypes: [], statuses: [], salesPeople: [] })
 
 const fetchList = async () => {
@@ -166,13 +179,7 @@ const fetchList = async () => {
     const { data: res } = await getB2bOrderList({
       page: currentPage.value,
       pageSize: pageSize.value,
-      keyword: searchKeyword.value || undefined,
-      department: departmentFilter.value || undefined,
-      docType: docTypeFilter.value || undefined,
-      status: statusFilter.value || undefined,
-      salesPerson: salesFilter.value || undefined,
-      startDate: (dateRange.value && dateRange.value[0]) || undefined,
-      endDate: (dateRange.value && dateRange.value[1]) || undefined
+      ...excelFilters.value
     })
     if (res.code === 200) {
       tableData.value = res.data.list
@@ -190,11 +197,13 @@ const fetchOptions = async () => {
 }
 
 const handleSearch = () => {
+  excelFilters.value = { keyword: searchKeyword.value || undefined, department: departmentFilter.value || undefined, docType: docTypeFilter.value || undefined, status: statusFilter.value || undefined, salesPerson: salesFilter.value || undefined, startDate: dateRange.value?.[0] || undefined, endDate: dateRange.value?.[1] || undefined }
   currentPage.value = 1
   fetchList()
 }
 
 const handleImportSuccess = () => {
+  excelRevision.value++
   currentPage.value = 1
   fetchList()
   fetchOptions()
@@ -230,7 +239,7 @@ const formatAmount = (v: unknown) => {
   if (v === null || v === undefined || v === '') return '-'
   const n = Number(v)
   if (!Number.isFinite(n)) return '-'
-  return `¥${n.toLocaleString(locale.value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  return n.toLocaleString(locale.value, { minimumFractionDigits: 2, maximumFractionDigits: 14 })
 }
 
 onMounted(() => {
@@ -240,6 +249,7 @@ onMounted(() => {
 </script>
 
 <style lang="scss" scoped>
+.view-switch { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px; margin-bottom:16px; font-size:13px; color:#64748b; }
 .container {
   background: #fff;
   padding: 24px;

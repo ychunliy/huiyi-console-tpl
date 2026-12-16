@@ -1,0 +1,22 @@
+{
+  "time": "2026-12-16T07:44:55.960Z",
+  "mode": "read-only",
+  "source": "D:/下载/SO20261216.xlsx",
+  "organization": "110",
+  "window": {
+    "start": "2026-09-18",
+    "end": "2026-12-16"
+  },
+  "passed": true,
+  "orders": 1368,
+  "lines": 3357,
+  "checkedCells": 140994,
+  "quantity": "290955",
+  "amount": "5289691.03",
+  "duplicateOrders": 0,
+  "duplicateLines": 0,
+  "missingLines": 0,
+  "unexpectedLines": 0,
+  "mismatchedFields": 0,
+  "u9FullSyncVerified": false
+}

@@ -176,6 +176,10 @@
           </div>
         </section>
 
+        <section class="section-card span-2">
+          <header class="card-head"><i class="dot"></i>Excel 全部字段 · 原始明细</header>
+          <div class="card-body"><B2bExcelTable :order-id="route.params.id as string" /></div>
+        </section>
         <!-- 商品明细 -->
         <section class="section-card span-2">
           <header class="card-head">
@@ -232,7 +236,8 @@
               <el-table-column :label='$t("毛利")' width="110" align="right">
                 <template #default="{ row }">{{ formatAmount(row.gross_profit) }}</template>
               </el-table-column>
-              <el-table-column :label='$t("毛利率")' width="90" align="right">
+              <el-table-column label="订单总利润" min-width="150" align="right"><template #default="{ row }">{{ formatAmount(row.order_profit) }}</template></el-table-column>
+              <el-table-column :label='$t("毛利率")'  width="90" align="right">
                 <template #default="{ row }">{{ formatRate(row.gross_profit_rate) }}</template>
               </el-table-column>
               <el-table-column :label='$t("备注")' min-width="200">
@@ -255,6 +260,7 @@
 
 <script lang="ts" setup>
 import { t, locale } from '@/i18n';
+import B2bExcelTable from '@/components/B2bExcelTable.vue'
 
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -370,7 +376,7 @@ const formatAmount = (v: unknown) => {
   if (v === null || v === undefined || v === '') return '-'
   const n = Number(v)
   if (!Number.isFinite(n)) return '-'
-  return `¥${n.toLocaleString(locale.value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  return n.toLocaleString(locale.value, { minimumFractionDigits: 2, maximumFractionDigits: 14 })
 }
 
 const formatRate = (v: unknown) => {

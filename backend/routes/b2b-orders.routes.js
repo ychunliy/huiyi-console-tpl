@@ -11,6 +11,8 @@ const { verifyToken } = require('../middleware/auth');
 router.post('/import', verifyToken, orderUpload, orderImportController.importB2b);
 
 // 1. 筛选选项（必须放在 /:id 之前）
+router.get('/excel-rows', verifyToken, controller.getExcelRows);
+
 router.get('/options', verifyToken, controller.getOptions);
 
 // 2. 列表（分页、筛选）

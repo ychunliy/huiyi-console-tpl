@@ -23,7 +23,7 @@
         multiple
         :auto-upload="false"
         :limit="20"
-        accept=".csv,.json,.xlsx,.xls"
+        :accept="type === 'b2b' ? '.xlsx,.xls' : '.csv,.json,.xlsx,.xls'"
         :on-exceed="handleExceed"
       >
         <div class="upload-inner">
@@ -34,7 +34,7 @@
 
       <div v-if="result" class="result">
         <div class="result-title">
-          <span>{{ $t("导入完成") }}</span>
+          <span>{{ result.files?.some((f: any) => f.error) ? '导入结果（含失败文件）' : $t("导入完成") }}</span>
           <span class="result-ref">{{ $t("范围基准日：") }}{{ result.refDate || '-' }}</span>
         </div>
         <div class="result-main">
@@ -43,7 +43,7 @@
           </template>
           <template v-else>
             {{ $t("本次导入") }} <b>{{ result.orders }}</b> {{ $t("单 /") }} <b>{{ result.items }}</b> {{ $t("行明细 / 金额") }}
-            <b>¥{{ formatAmount(result.amount) }}</b>
+            <b>{{ formatAmount(result.amount) }}</b>
           </template>
         </div>
         <div v-if="type === 'cend' && result.inserted !== undefined" class="result-sub">
@@ -87,7 +87,7 @@
 <script lang="ts" setup>
 import { t, locale } from '@/i18n';
 
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ElMessage, type UploadUserFile } from 'element-plus'
 import { importOrders, PLATFORM_LABELS } from '@/api/order'
 import { importB2bOrders } from '@/api/b2bOrder'
@@ -102,7 +102,8 @@ const emit = defineEmits<{
   (e: 'success'): void
 }>()
 
-const range = ref<'today' | 'month' | 'all'>('today')
+const range = ref<'today' | 'month' | 'all'>(props.type === 'b2b' ? 'all' : 'today')
+watch(() => props.modelValue, value => { if (value) range.value = props.type === 'b2b' ? 'all' : 'today' })
 const fileList = ref<UploadUserFile[]>([])
 const submitting = ref(false)
 const result = ref<any>(null)
@@ -110,7 +111,7 @@ const result = ref<any>(null)
 const hintText = computed(() =>
   props.type === 'cend'
     ? '领星 Excel（仅 Shopify，每次一份）以本次导入文件为准，已有订单更新、新订单新增，未包含的订单保留。缺失或异常值会提示，保留原值。完整导入请选择“全部”。原 CSV、JSON、天猫 Excel 仍可导入。'
-    : '支持金蝶「销售订单」月报 Excel（表头需包含「单据编号行」），可一次选择多个月报文件'
+    : '支持金蝶销售订单 Excel，默认导入全部日期。保留全部原始字段、空值、行序及原表合计；相同订单再次导入时更新，文件未包含的订单保留。'
 )
 
 const platformList = computed(() => {
@@ -121,13 +122,13 @@ const platformList = computed(() => {
 const formatAmount = (v: unknown) => {
   const n = Number(v)
   if (!Number.isFinite(n)) return '0.00'
-  return n.toLocaleString(locale.value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  return n.toLocaleString(locale.value, { minimumFractionDigits: 2, maximumFractionDigits: props.type === 'b2b' ? 14 : 2 })
 }
 
 const close = () => emit('update:modelValue', false)
 
 const reset = () => {
-  range.value = 'today'
+  range.value = props.type === 'b2b' ? 'all' : 'today'
   fileList.value = []
   result.value = null
   submitting.value = false
@@ -153,7 +154,7 @@ const handleSubmit = async () => {
     const { data: res } = props.type === 'cend' ? await importOrders(formData) : await importB2bOrders(formData)
     if (res.code === 200) {
       result.value = res.data
-      if (res.data.failed || res.data.skipped || res.data.issues?.length) ElMessage.warning(res.message || t("请查看导入结果"));
+      if (res.data.failed || res.data.skipped || res.data.issues?.length || res.data.files?.some((f: any) => f.error)) ElMessage.warning(res.message || t("请查看导入结果"));
       else ElMessage.success(res.message || t("导入完成"))
       emit('success')
     } else {

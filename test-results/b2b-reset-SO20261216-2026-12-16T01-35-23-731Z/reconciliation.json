@@ -1,0 +1,22 @@
+{
+  "database": "huiyi_test",
+  "file": "SO20261216.xlsx",
+  "hash": "c1a259c4fab63c4a601a01a434e9cd3eac880d0f68496aa989b981be48cdf569",
+  "mode": "delete-all-then-insert",
+  "deleted": {
+    "b2b_order_items": 22004,
+    "b2b_orders": 9128,
+    "b2b_import_files": 1
+  },
+  "orders": 1368,
+  "items": 3357,
+  "fields": 42,
+  "checkedCells": 140994,
+  "quantity": "290955",
+  "amount": "5289691.03",
+  "allSourceCellsMatch": true,
+  "allStoredNumbersMatch": true,
+  "oldOrderIdsRemoved": true,
+  "backup": "C:\\Users\\Administrator\\Desktop\\huiyi-console-tpl\\test-results\\b2b-reset-SO20261216-2026-12-16T01-35-23-731Z",
+  "liveApiVerified": true
+}

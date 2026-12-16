@@ -35,7 +35,7 @@ exports.importB2b = async (req, res) => {
     if (!files.length) {
       return res.status(400).json({ code: 400, message: '请选择要导入的订单文件' });
     }
-    const range = normalizeRange(req.body.range);
+    const range = normalizeRange(req.body.range || 'all');
     const data = await importB2bFiles(files, range);
 
     const failed = data.files.filter((f) => f.error);

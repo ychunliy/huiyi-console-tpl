@@ -30,6 +30,8 @@ export interface B2bOrderListItem {
   purchase_amount: string | number
   refund_amount: string | number
   gross_profit: string | number
+  order_profit: string | number | null
+  source_file: string | null
   currency: string | null
   remark: string | null
   created_at: string | null
@@ -60,6 +62,8 @@ export interface B2bOrderItem {
   gross_profit: string | number
   gross_profit_rate: string | number | null
   remark: string | null
+  order_profit: string | number | null
+  source?: B2bSourceCells | null
 }
 
 export interface B2bOrderDetail extends B2bOrderListItem {
@@ -106,5 +110,11 @@ export const updateB2bOrder = (id: number | string, payload: Record<string, unkn
 
 // 上传 B 端月报 Excel 并导入（range: today 当天 / month 当月 / all 全部）
 export const importB2bOrders = (formData: FormData) => {
-  return request.post('/api/b2b-orders/import', formData, { timeout: 120000 })
+  return request.post('/api/b2b-orders/import', formData, { timeout: 600000 })
 }
+
+export interface B2bExcelColumn { key: string; label: string; numeric: boolean }
+export interface B2bSourceCells { headers: string[]; values: (string | number | null)[]; displayValues?: (string | number | null)[]; row: number; sheet: string; file: string }
+export interface B2bSourceRow { id: number; order_id: number; order_no: string; source?: B2bSourceCells | null }
+export interface B2bSourceFile { name: string; hash: string; sheets: { name: string; rows: number; headers: string[]; totals: {row: number; values: (string | number | null)[]}[] }[] }
+export const getB2bExcelRows = (params: B2bOrderListParams) => request.get('/api/b2b-orders/excel-rows', { params })

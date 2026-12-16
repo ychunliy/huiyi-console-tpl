@@ -1,0 +1,249 @@
+{
+  "file": "SO20261215.xlsx",
+  "database": "huiyi_test",
+  "orders": 9128,
+  "items": 22004,
+  "fields": 42,
+  "checkedCells": 924168,
+  "checkedNumbers": 352064,
+  "quantity": "2233436",
+  "amount": "41855911.1",
+  "grossProfit": "22254335.425",
+  "orderProfit": "22333919.77000000000032",
+  "allSourceCellsMatch": true,
+  "allStoredNumbersMatch": true,
+  "footerPreserved": true,
+  "apiVerified": true,
+  "reimportStable": true,
+  "importResult": {
+    "range": "all",
+    "refDate": "2026-12-17",
+    "orders": 9128,
+    "items": 22004,
+    "amount": "41855911.1",
+    "files": [
+      {
+        "name": "SO20261215.xlsx",
+        "count": 9128,
+        "skipped": 0,
+        "error": null
+      }
+    ],
+    "columns": [
+      {
+        "key": "doc_type",
+        "label": "单据类型行",
+        "numeric": false
+      },
+      {
+        "key": "supplier",
+        "label": "供应商",
+        "numeric": false
+      },
+      {
+        "key": "status",
+        "label": "状态",
+        "numeric": false
+      },
+      {
+        "key": "department",
+        "label": "部门",
+        "numeric": false
+      },
+      {
+        "key": "sales_person",
+        "label": "销售业务员",
+        "numeric": false
+      },
+      {
+        "key": "clerk",
+        "label": "业务员",
+        "numeric": false
+      },
+      {
+        "key": "document_no",
+        "label": "单据编号",
+        "numeric": false
+      },
+      {
+        "key": "order_no",
+        "label": "单据编号行",
+        "numeric": false
+      },
+      {
+        "key": "purchase_order_no",
+        "label": "采购订单号",
+        "numeric": false
+      },
+      {
+        "key": "biz_date",
+        "label": "业务日期",
+        "numeric": false
+      },
+      {
+        "key": "line_no",
+        "label": "单据行号",
+        "numeric": false
+      },
+      {
+        "key": "customer_type",
+        "label": "新老客户",
+        "numeric": false
+      },
+      {
+        "key": "created_time",
+        "label": "创建时间",
+        "numeric": false
+      },
+      {
+        "key": "customer",
+        "label": "客户",
+        "numeric": false
+      },
+      {
+        "key": "material_no",
+        "label": "物料编号",
+        "numeric": false
+      },
+      {
+        "key": "material_name",
+        "label": "物料名称",
+        "numeric": false
+      },
+      {
+        "key": "spec",
+        "label": "规格型号",
+        "numeric": false
+      },
+      {
+        "key": "unit_price",
+        "label": "销售单价",
+        "numeric": true
+      },
+      {
+        "key": "quantity",
+        "label": "销售数量",
+        "numeric": true
+      },
+      {
+        "key": "pre_amount",
+        "label": "预收金额(核算币种)",
+        "numeric": true
+      },
+      {
+        "key": "local_amount",
+        "label": "金额（本位币）",
+        "numeric": true
+      },
+      {
+        "key": "untaxed_total",
+        "label": "未税总金额(交易币种)",
+        "numeric": true
+      },
+      {
+        "key": "untaxed_line_amount",
+        "label": "销售订单行.未税金额(交易币种)",
+        "numeric": true
+      },
+      {
+        "key": "sales_fx_amount",
+        "label": "销售总额(核算币种)",
+        "numeric": true
+      },
+      {
+        "key": "sales_local_amount",
+        "label": "销售总额(本币)",
+        "numeric": true
+      },
+      {
+        "key": "tax_amount",
+        "label": "价税合计(核算币种)",
+        "numeric": true
+      },
+      {
+        "key": "delivery_method",
+        "label": "交货方式",
+        "numeric": false
+      },
+      {
+        "key": "remark",
+        "label": "备注",
+        "numeric": false
+      },
+      {
+        "key": "address",
+        "label": "收货地址信息",
+        "numeric": false
+      },
+      {
+        "key": "country",
+        "label": "客户国家",
+        "numeric": false
+      },
+      {
+        "key": "province",
+        "label": "客户省份/地区",
+        "numeric": false
+      },
+      {
+        "key": "city",
+        "label": "客户城市",
+        "numeric": false
+      },
+      {
+        "key": "customer_source",
+        "label": "客户来源",
+        "numeric": false
+      },
+      {
+        "key": "ship_status",
+        "label": "发货情况",
+        "numeric": false
+      },
+      {
+        "key": "customer_email",
+        "label": "客户邮箱",
+        "numeric": false
+      },
+      {
+        "key": "purchase_price",
+        "label": "采购单价",
+        "numeric": true
+      },
+      {
+        "key": "purchase_total",
+        "label": "采购总金额",
+        "numeric": true
+      },
+      {
+        "key": "purchase_order_total",
+        "label": "采购单总额",
+        "numeric": true
+      },
+      {
+        "key": "return_amount",
+        "label": "退货金额",
+        "numeric": true
+      },
+      {
+        "key": "gross_profit",
+        "label": "单品毛利润",
+        "numeric": true
+      },
+      {
+        "key": "gross_profit_rate",
+        "label": "单品毛利润率",
+        "numeric": true
+      },
+      {
+        "key": "order_profit",
+        "label": "订单总利润",
+        "numeric": true
+      }
+    ],
+    "quantity": "2233436",
+    "orderProfit": "22333919.77000000000032",
+    "sourceRows": 22004,
+    "warnings": []
+  }
+}

@@ -350,183 +350,9 @@ async function saveCendOrders(rows) {
 }
 
 // ---------- B 端解析 / 入库 ----------
-const B2B_ORDER_FIELDS = [
-  'order_no', 'biz_date', 'doc_type', 'supplier', 'status', 'department', 'sales_person',
-  'clerk', 'purchase_order_no', 'customer_type', 'created_time', 'customer', 'delivery_method',
-  'address', 'country', 'province', 'city', 'customer_source', 'ship_status', 'customer_email',
-  'line_count', 'item_count', 'total_amount', 'untaxed_amount', 'purchase_amount',
-  'refund_amount', 'gross_profit', 'currency', 'remark',
-];
-
-const B2B_ITEM_FIELDS = [
-  'order_no', 'line_no', 'material_no', 'material_name', 'spec', 'unit_price', 'quantity',
-  'pre_amount', 'local_amount', 'untaxed_total', 'untaxed_line_amount', 'sales_fx_amount',
-  'sales_local_amount', 'tax_amount', 'purchase_price', 'purchase_total', 'purchase_order_total',
-  'return_amount', 'gross_profit', 'gross_profit_rate', 'remark',
-];
-
-const text = (v) => {
-  if (v === null || v === undefined) return null;
-  const s = String(v).trim();
-  return s === '' ? null : s;
-};
-
-const numPlain = (v) => {
-  if (v === null || v === undefined || v === '') return null;
-  const n = Number(String(v).replace(/,/g, ''));
-  return Number.isFinite(n) ? n : null;
-};
-
-const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
-
-function excelDate(v) {
-  if (typeof v === 'number' && v > 20000) {
-    const d = new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 86400000);
-    return d.toISOString().slice(0, 10);
-  }
-  const s = text(v);
-  if (!s) return null;
-  const m = s.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})/);
-  return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : null;
-}
-
-function excelDateTime(v) {
-  const s = text(v);
-  if (!s) return null;
-  const m = s.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})[ T](\d{1,2}):(\d{1,2}):(\d{1,2})/);
-  if (!m) return null;
-  const p = (x) => String(x).padStart(2, '0');
-  return `${m[1]}-${p(m[2])}-${p(m[3])} ${p(m[4])}:${p(m[5])}:${p(m[6])}`;
-}
-
-// 金蝶月报 Excel（Buffer 或文件路径均可），返回订单头 + 明细
-function parseB2bWorkbook(input) {
-  const wb = typeof input === 'string' ? XLSX.readFile(input) : XLSX.read(input, { type: 'buffer' });
-  const ws = wb.Sheets[wb.SheetNames[0]];
-  // 第 1 行为大标题，第 2 行为表头
-  const rows = XLSX.utils.sheet_to_json(ws, { defval: '', raw: true, range: 1 });
-
-  const groups = new Map();
-  for (const r of rows) {
-    const orderNo = text(r['单据编号行']) || text(r['单据编号']);
-    if (!orderNo) continue; // 跳过表尾空行/合计行
-    if (!groups.has(orderNo)) groups.set(orderNo, []);
-    groups.get(orderNo).push(r);
-  }
-
-  const orders = [];
-  for (const [orderNo, lines] of groups) {
-    const first = lines[0];
-    const pick = (key) => {
-      for (const l of lines) {
-        const v = text(l[key]);
-        if (v) return v;
-      }
-      return null;
-    };
-
-    const items = lines
-      .map((l) => ({
-        order_no: orderNo,
-        line_no: text(l['单据行号']) || '10',
-        material_no: text(l['物料编号']),
-        material_name: text(l['物料名称']),
-        spec: text(l['规格型号']),
-        unit_price: numPlain(l['销售单价']),
-        quantity: numPlain(l['销售数量']) ?? 0,
-        pre_amount: numPlain(l['预收金额(核算币种)']) ?? 0,
-        local_amount: numPlain(l['金额（本位币）']) ?? 0,
-        untaxed_total: numPlain(l['未税总金额(交易币种)']) ?? 0,
-        untaxed_line_amount: numPlain(l['销售订单行.未税金额(交易币种)']) ?? 0,
-        sales_fx_amount: numPlain(l['销售总额(核算币种)']) ?? 0,
-        sales_local_amount: numPlain(l['销售总额(本币)']) ?? 0,
-        tax_amount: numPlain(l['价税合计(核算币种)']) ?? 0,
-        purchase_price: numPlain(l['采购单价']),
-        purchase_total: numPlain(l['采购总金额']) ?? 0,
-        purchase_order_total: numPlain(l['采购单总额']) ?? 0,
-        return_amount: numPlain(l['退货金额']) ?? 0,
-        gross_profit: numPlain(l['单品毛利润']) ?? 0,
-        gross_profit_rate: numPlain(l['单品毛利润率']),
-        remark: text(l['备注']),
-      }))
-      .sort((a, b) => Number(a.line_no) - Number(b.line_no));
-
-    const sum = (key) => round2(items.reduce((acc, it) => acc + (Number(it[key]) || 0), 0));
-
-    orders.push({
-      order_no: orderNo,
-      biz_date: excelDate(first['业务日期']),
-      doc_type: pick('单据类型行'),
-      supplier: pick('供应商'),
-      status: pick('状态'),
-      department: pick('部门'),
-      sales_person: pick('销售业务员'),
-      clerk: pick('业务员'),
-      purchase_order_no: pick('采购订单号'),
-      customer_type: pick('新老客户'),
-      created_time: excelDateTime(first['创建时间']),
-      customer: pick('客户'),
-      delivery_method: pick('交货方式'),
-      address: pick('收货地址信息'),
-      country: pick('客户国家'),
-      province: pick('客户省份/地区'),
-      city: pick('客户城市'),
-      customer_source: pick('客户来源'),
-      ship_status: pick('发货情况'),
-      customer_email: pick('客户邮箱'),
-      line_count: items.length,
-      item_count: sum('quantity'),
-      total_amount: sum('tax_amount'),
-      untaxed_amount: sum('untaxed_total'),
-      purchase_amount: sum('purchase_total'),
-      refund_amount: sum('return_amount'),
-      gross_profit: sum('gross_profit'),
-      currency: 'CNY',
-      remark: items.map((i) => i.remark).find(Boolean) || null,
-      items,
-    });
-  }
-
-  orders.sort((a, b) => String(b.biz_date).localeCompare(String(a.biz_date)) || b.order_no.localeCompare(a.order_no));
-  return orders;
-}
-
-async function saveB2bOrders(orders) {
-  if (!orders.length) return 0;
-  const conn = await db.getConnection();
-  let itemTotal = 0;
-  try {
-    await conn.beginTransaction();
-    for (const o of orders) {
-      const orderValues = B2B_ORDER_FIELDS.map((f) => o[f]);
-      const updates = B2B_ORDER_FIELDS
-        .filter((f) => f !== 'order_no')
-        .map((f) => `\`${f}\` = VALUES(\`${f}\`)`)
-        .join(', ');
-      await conn.query(
-        `INSERT INTO b2b_orders (${B2B_ORDER_FIELDS.map((f) => `\`${f}\``).join(', ')}) VALUES (?) ON DUPLICATE KEY UPDATE ${updates}`,
-        [orderValues]
-      );
-      const [[row]] = await conn.query('SELECT id FROM b2b_orders WHERE order_no = ?', [o.order_no]);
-      await conn.query('DELETE FROM b2b_order_items WHERE order_no = ?', [o.order_no]);
-      const itemRows = o.items.map((it) => [row.id, ...B2B_ITEM_FIELDS.map((f) => it[f])]);
-      if (itemRows.length) {
-        await conn.query(
-          `INSERT INTO b2b_order_items (order_id, ${B2B_ITEM_FIELDS.map((f) => `\`${f}\``).join(', ')}) VALUES ?`,
-          [itemRows]
-        );
-        itemTotal += itemRows.length;
-      }
-    }
-    await conn.commit();
-  } catch (err) {
-    await conn.rollback();
-    throw err;
-  } finally {
-    conn.release();
-  }
-  return itemTotal;
-}
+const b2bExcel = require('./b2b-excel.service');
+const { ORDER_FIELDS: B2B_ORDER_FIELDS, ITEM_FIELDS: B2B_ITEM_FIELDS, parseB2bWorkbook } = b2bExcel;
+const saveB2bOrders = (orders, sources) => b2bExcel.saveB2bOrders(db, orders, sources);
 
 // ---------- 上传文件解析 ----------
 const todayStr = (d = new Date()) => {
@@ -755,7 +581,7 @@ async function importCendFiles(files, range = 'today') {
  * @param {Array<{originalname:string, buffer:Buffer}>} files
  * @param {'today'|'month'|'all'} range
  */
-async function importB2bFiles(files, range = 'today') {
+async function importB2bFiles(files, range = 'all') {
   const today = todayStr();
   const fileResults = [];
   const perFile = [];
@@ -769,8 +595,8 @@ async function importB2bFiles(files, range = 'today') {
       if (ext !== '.xlsx' && ext !== '.xls') throw new Error('B 端仅支持 Excel（.xlsx / .xls）');
       const kind = detectExcelKind(f.buffer);
       if (kind !== 'b2b') throw new Error('未找到「单据编号行」表头，不是金蝶销售订单月报');
-      const orders = parseB2bWorkbook(f.buffer);
-      perFile.push({ item, orders });
+      const orders = parseB2bWorkbook(f.buffer, name);
+      perFile.push({ item, orders, source: { hash: require('node:crypto').createHash('sha256').update(f.buffer).digest('hex'), fileName: name, metadata: orders.source } });
       collected.push(...orders);
     } catch (e) {
       item.error = e.message;
@@ -794,10 +620,16 @@ async function importB2bFiles(files, range = 'today') {
   for (const o of filtered) map.set(o.order_no, o);
   const orders = [...map.values()];
 
-  const items = await saveB2bOrders(orders);
-  const amount = round2(orders.reduce((s, o) => s + (Number(o.total_amount) || 0), 0));
+  const sources = perFile.map(file => file.source);
+  const items = await saveB2bOrders(orders, sources);
+  const amount = b2bExcel.decimalSum(orders.map(o => o.total_amount));
 
-  return { range, refDate, orders: orders.length, items, amount, files: fileResults };
+  return { range, refDate, orders: orders.length, items, amount, files: fileResults,
+    columns: b2bExcel.COLUMNS, quantity: b2bExcel.decimalSum(orders.map(o => o.item_count)),
+    orderProfit: b2bExcel.decimalSum(orders.map(o => o.order_profit)),
+    sourceRows: sources.reduce((n, s) => n + s.metadata.sheets.reduce((sum, sheet) => sum + sheet.rows, 0), 0),
+    warnings: fileResults.some(f => f.error) ? ['部分文件未导入，请查看文件错误'] : []
+  };
 }
 
 module.exports = {
