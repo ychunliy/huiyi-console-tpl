@@ -25,14 +25,16 @@ function filtersFor(organization, window) {
 
 const inventoryFields = ['ID', 'DocNo', 'BusinessDate', 'Org.Code', 'Status.Value', 'Status.Name',
   'ModifiedOn', 'SOLines.ID', 'SOLines.DocLineNo'];
-const snapshotFields = [...inventoryFields, 'DocumentType.Name', 'SaleDepartment.Name', 'Seller.Name',
+const snapshotFields = [...inventoryFields, 'DocumentType.Name', 'SaleDepartment.Name', 'Seller.Name', 'TradePath.Code',
   'OrderBy.Code', 'OrderBy.Name', 'OrderBy.Customer.CreatedOn', 'OrderBy.Customer.DescFlexField.CombineName',
   'DescFlexField.CombineName', 'Memo', 'CreatedOn', 'TotalMoneyTC', 'TotalMoneyAC', 'TotalMoneyFC',
+  'PreRecMoneyAC',
   'TotalTaxTC', 'TotalTaxAC', 'TotalTaxFC', 'TC.Code', 'TC.Name',
   'SOLines.ItemInfo.ItemCode', 'SOLines.ItemInfo.ItemName', 'SOLines.ItemInfo.ItemID.SPECS',
   'SOLines.OrderPriceTC', 'SOLines.OrderByQtyTU', 'SOLines.TotalMoneyTC', 'SOLines.TotalMoneyAC',
   'SOLines.TotalMoneyFC', 'SOLines.TaxMoneyTC', 'SOLines.TaxMoneyAC', 'SOLines.TaxMoneyFC',
   'SOLines.Memo', 'SOLines.DescFlexField.CombineName',
+  'SOLines.SOLineSumInfo.SumRFMoneyAC', 'SOLines.SOLineSumInfo.SumRDMoneyAC',
   ...['', 'SOLines.', 'OrderBy.Customer.'].flatMap(root => Array.from({ length: 30 }, (_, i) =>
     root + 'DescFlexField.PrivateDescSeg' + (i + 1))),
   ...['', 'SOLines.'].flatMap(root => Array.from({ length: 10 }, (_, i) => root + 'DescFlexField.PubDescSeg' + (i + 1)))];
