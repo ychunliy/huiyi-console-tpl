@@ -199,6 +199,7 @@ async function initDB() {
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间'
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='产品表-GR品牌SKU资料总表'
     `);
+    await require('../db/ensure-product-fields')(db);
     console.log('products 表创建成功！');
 
     process.exit(0);

@@ -4,16 +4,8 @@
  */
 const db = require('../config/db');
 
-const DEFAULT_SERIES = [
-  '单品系列',
-  'MS系列',
-  'MT系列',
-  'MW系列',
-  'M66系列',
-  'ST06双向充系列',
-  'CZ车载支架系列',
-  'GT运动相机系列'
-];
+const { layouts } = require('../config/product-fields.json');
+const DEFAULT_SERIES = Object.keys(layouts);
 
 async function ensureProductSeries() {
   await db.query(`

@@ -120,12 +120,17 @@ process.on('unhandledRejection', (reason) => {
 });
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, process.env.HOST, () => {
+// Prepare SKU columns before accepting product writes. Other modules can still start if migration fails.
+require('./db/ensure-product-fields')(require('./config/db'))
+  .catch((err) => console.error('⚠️ [DB] SKU 字段初始化失败:', err.message))
+  .then(() => app.listen(PORT, process.env.HOST, onListening));
+
+function onListening() {
   console.log(`✅ 后端服务已运行在 http://localhost:${PORT}`);
   // 产品系列表初始化（建表 + 补齐默认系列，幂等）
   require('./db/ensure-product-series')()
     .then(() => console.log('✅ [DB] 产品系列表已就绪'))
     .catch((err) => console.error('⚠️ [DB] 产品系列表初始化失败:', err.message));
-});
+}
 
 module.exports = app;

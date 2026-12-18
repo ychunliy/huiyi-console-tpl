@@ -74,7 +74,8 @@ export default request
 
 export const downloadFile = async (url: string, filename: string) => {
   const token = localStorage.getItem('token')
-  const response = await axios.get(baseURL + url, {
+  const response = await axios.get(url, {
+    baseURL,
     responseType: 'blob',
     timeout: 30000,
     headers: token ? { Authorization: `Bearer ${token}` } : {}

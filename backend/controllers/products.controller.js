@@ -1,51 +1,14 @@
 const db = require('../config/db');
-
-// 产品控制器 - 匹配GR品牌SKU资料总表字段
+const { notifySkuUpdated } = require('../services/sku-notification.service');
+const { productValues, productChanges, productFilter } = require('../services/product-fields');
 
 exports.getProducts = async (req, res) => {
   try {
     const page = Math.max(parseInt(req.query.page) || 1, 1);
     const pageSize = Math.max(parseInt(req.query.pageSize) || 10, 1);
     const offset = (page - 1) * pageSize;
-    const keyword = req.query.keyword || '';
-    const productStatus = req.query.productStatus || '';
-    const series = req.query.series || '';
-
-    const conditions = [];
-    const params = [];
-
-    // 非超级管理员只能看到自己部门的产品
-    if (req.user.role !== 'super_admin') {
-      const [userRows] = await db.query('SELECT department_id FROM users WHERE id = ?', [req.user.id]);
-      const userDeptId = userRows.length > 0 ? userRows[0].department_id : null;
-      if (userDeptId) {
-        conditions.push('p.department_id = ?');
-        params.push(userDeptId);
-      } else {
-        // 无部门用户看不到任何产品
-        return res.status(200).json({
-          code: 200,
-          message: '获取产品列表成功',
-          data: { list: [], total: 0, page, pageSize }
-        });
-      }
-    }
-
-    if (keyword) {
-      // 支持产品名称和SKU模糊搜索
-      conditions.push('(p.product_name LIKE ? OR p.sku LIKE ?)');
-      params.push(`%${keyword}%`, `%${keyword}%`);
-    }
-    if (productStatus) {
-      conditions.push('p.product_status = ?');
-      params.push(productStatus);
-    }
-    if (series) {
-      conditions.push('p.series = ?');
-      params.push(series);
-    }
-
-    const whereSql = conditions.length > 0 ? 'WHERE ' + conditions.join(' AND ') : '';
+    const { whereSql, params, error } = productFilter(req);
+    if (error) return res.status(400).json({ code: 400, message: error });
 
     const [[{ total }]] = await db.query(`SELECT COUNT(*) AS total FROM products p ${whereSql}`, params);
     const [rows] = await db.query(`SELECT p.*, d.name AS department_name FROM products p LEFT JOIN departments d ON p.department_id = d.id ${whereSql} ORDER BY p.created_at DESC LIMIT ? OFFSET ?`, [...params, pageSize, offset]);
@@ -97,79 +60,26 @@ exports.getProductById = async (req, res) => {
   }
 };
 
+const hasText = value => typeof value === 'string' && value.trim().length > 0;
+
 exports.addProduct = async (req, res) => {
   try {
-    const {
-      productName, sku, productCode, series, seriesCode,
-      productStatus, productImage, brandPackageImage, sellingPoints,
-      englishName, model, eanCode, hsCode, productionProcess,
-      material, color, specs, compatibleVehicles,
-      cost, cost1, suggestedPrice, suggestedPrice1, chinaRetailPrice,
-      usdPrice, eurPrice, moq, productSupplying,
-      netWeight, grossWeight, wholeBoxWeight,
-      packagingSize, innerBoxSize, outerBoxSize,
-      innerBoxQty, outerBoxQty, packingQty,
-      innerBoxSku, outerBoxSku, innerBarcode, usBarcode,
-      competitorPriceSp, competitorPriceQl, competitorPriceSpNum, competitorPriceQlNum,
-      standardConfig, packageEnglishName, remark, remark1, remark2
-    } = req.body;
+    const { productName, sku } = req.body;
 
     // sku和product_name为必填项
-    if (!productName || !sku) {
+    if (!hasText(productName) || !hasText(sku)) {
       return res.status(400).json({ code: 400, message: '产品名称和SKU是必填项' });
     }
 
     const [userRows] = await db.query('SELECT department_id FROM users WHERE id = ?', [req.user.id]);
     const deptId = userRows.length > 0 ? userRows[0].department_id : null;
 
-    const sql = `INSERT INTO products (
-      product_name, sku, product_code, series, series_code,
-      product_status, product_image, brand_package_image, selling_points,
-      english_name, model, ean_code, hs_code, production_process,
-      material, color, specs, compatible_vehicles,
-      cost, cost_1, suggested_price, suggested_price_1, china_retail_price,
-      usd_price, eur_price, moq, product_supplying,
-      net_weight, gross_weight, whole_box_weight,
-      packaging_size, inner_box_size, outer_box_size,
-      inner_box_qty, outer_box_qty, packing_qty,
-      inner_box_sku, outer_box_sku, inner_barcode, us_barcode,
-      competitor_price_sp, competitor_price_ql, competitor_price_sp_num, competitor_price_ql_num,
-      standard_config, package_english_name, remark, remark_1, remark_2,
-      department_id, created_by
-    ) VALUES (
-      ?, ?, ?, ?, ?,
-      ?, ?, ?, ?,
-      ?, ?, ?, ?, ?,
-      ?, ?, ?, ?,
-      ?, ?, ?, ?, ?,
-      ?, ?, ?, ?,
-      ?, ?, ?,
-      ?, ?, ?,
-      ?, ?, ?,
-      ?, ?, ?, ?,
-      ?, ?, ?, ?,
-      ?, ?, ?, ?, ?,
-      ?, ?
-    )`;
+    const values = productValues(req.body);
+    values.department_id = deptId;
+    values.created_by = req.user.id;
+    const [result] = await db.query('INSERT INTO products SET ?', [values]);
 
-    const params = [
-      productName, sku, productCode || null, series || null, seriesCode || null,
-      productStatus || null, productImage || null, brandPackageImage || null, sellingPoints || null,
-      englishName || null, model || null, eanCode || null, hsCode || null, productionProcess || null,
-      material || null, color || null, specs || null, compatibleVehicles || null,
-      cost || null, cost1 || null, suggestedPrice || null, suggestedPrice1 || null, chinaRetailPrice || null,
-      usdPrice || null, eurPrice || null, moq || null, productSupplying || null,
-      netWeight || null, grossWeight || null, wholeBoxWeight || null,
-      packagingSize || null, innerBoxSize || null, outerBoxSize || null,
-      innerBoxQty || null, outerBoxQty || null, packingQty || null,
-      innerBoxSku || null, outerBoxSku || null, innerBarcode || null, usBarcode || null,
-      competitorPriceSp || null, competitorPriceQl || null, competitorPriceSpNum || null, competitorPriceQlNum || null,
-      standardConfig || null, packageEnglishName || null, remark || null, remark1 || null, remark2 || null,
-      deptId, req.user.id
-    ];
-
-    const [result] = await db.query(sql, params);
-
+    void notifySkuUpdated('create');
     res.status(201).json({
       code: 200,
       message: '产品添加成功',
@@ -188,71 +98,28 @@ exports.updateProduct = async (req, res) => {
       return res.status(400).json({ code: 400, message: '缺少产品ID' });
     }
 
-    // 非超管需校验产品所属部门
-    if (req.user.role !== 'super_admin') {
-      const [check] = await db.query('SELECT department_id FROM products WHERE id = ?', [id]);
-      const [userRows] = await db.query('SELECT department_id FROM users WHERE id = ?', [req.user.id]);
-      const userDeptId = userRows[0]?.department_id;
-      if (check.length === 0 || check[0].department_id !== userDeptId) {
-        return res.status(403).json({ code: 403, message: '无权操作该产品' });
-      }
+    const [[current]] = await db.query('SELECT * FROM products WHERE id = ?', [id]);
+    if (!current) return res.status(404).json({ code: 404, message: '产品未找到' });
+    if (req.user.role !== 'super_admin' && current.department_id !== req.user.department_id) {
+      return res.status(403).json({ code: 403, message: '无权操作该产品' });
     }
 
-    const {
-      productName, sku, productCode, series, seriesCode,
-      productStatus, productImage, brandPackageImage, sellingPoints,
-      englishName, model, eanCode, hsCode, productionProcess,
-      material, color, specs, compatibleVehicles,
-      cost, cost1, suggestedPrice, suggestedPrice1, chinaRetailPrice,
-      usdPrice, eurPrice, moq, productSupplying,
-      netWeight, grossWeight, wholeBoxWeight,
-      packagingSize, innerBoxSize, outerBoxSize,
-      innerBoxQty, outerBoxQty, packingQty,
-      innerBoxSku, outerBoxSku, innerBarcode, usBarcode,
-      competitorPriceSp, competitorPriceQl, competitorPriceSpNum, competitorPriceQlNum,
-      standardConfig, packageEnglishName, remark, remark1, remark2
-    } = req.body;
-
-    // sku和product_name为必填项
-    if (!productName || !sku) {
+    const { productName, sku } = req.body;
+    // A legacy blank name may stay blank, but never erase a name already filled in.
+    if (!hasText(sku) || (!hasText(productName) && hasText(current.product_name))) {
       return res.status(400).json({ code: 400, message: '产品名称和SKU是必填项' });
     }
+    const changes = productChanges(req.body, current);
+    if (!hasText(productName)) delete changes.product_name;
+    if (!Object.keys(changes).length) {
+      return res.status(200).json({ code: 200, message: '产品更新成功' });
+    }
 
-    const sql = `UPDATE products SET
-      product_name=?, sku=?, product_code=?, series=?, series_code=?,
-      product_status=?, product_image=?, brand_package_image=?, selling_points=?,
-      english_name=?, model=?, ean_code=?, hs_code=?, production_process=?,
-      material=?, color=?, specs=?, compatible_vehicles=?,
-      cost=?, cost_1=?, suggested_price=?, suggested_price_1=?, china_retail_price=?,
-      usd_price=?, eur_price=?, moq=?, product_supplying=?,
-      net_weight=?, gross_weight=?, whole_box_weight=?,
-      packaging_size=?, inner_box_size=?, outer_box_size=?,
-      inner_box_qty=?, outer_box_qty=?, packing_qty=?,
-      inner_box_sku=?, outer_box_sku=?, inner_barcode=?, us_barcode=?,
-      competitor_price_sp=?, competitor_price_ql=?, competitor_price_sp_num=?, competitor_price_ql_num=?,
-      standard_config=?, package_english_name=?, remark=?, remark_1=?, remark_2=?
-      WHERE id=?`;
-
-    const params = [
-      productName, sku, productCode || null, series || null, seriesCode || null,
-      productStatus || null, productImage || null, brandPackageImage || null, sellingPoints || null,
-      englishName || null, model || null, eanCode || null, hsCode || null, productionProcess || null,
-      material || null, color || null, specs || null, compatibleVehicles || null,
-      cost || null, cost1 || null, suggestedPrice || null, suggestedPrice1 || null, chinaRetailPrice || null,
-      usdPrice || null, eurPrice || null, moq || null, productSupplying || null,
-      netWeight || null, grossWeight || null, wholeBoxWeight || null,
-      packagingSize || null, innerBoxSize || null, outerBoxSize || null,
-      innerBoxQty || null, outerBoxQty || null, packingQty || null,
-      innerBoxSku || null, outerBoxSku || null, innerBarcode || null, usBarcode || null,
-      competitorPriceSp || null, competitorPriceQl || null, competitorPriceSpNum || null, competitorPriceQlNum || null,
-      standardConfig || null, packageEnglishName || null, remark || null, remark1 || null, remark2 || null,
-      id
-    ];
-
-    const [result] = await db.query(sql, params);
+    const [result] = await db.query('UPDATE products SET ? WHERE id = ?', [changes, id]);
     if (result.affectedRows === 0) {
       return res.status(404).json({ code: 404, message: '产品未找到' });
     }
+    if (result.changedRows !== 0) void notifySkuUpdated('update');
     res.status(200).json({ code: 200, message: '产品更新成功' });
   } catch (error) {
     console.error('更新产品失败：', error);
@@ -283,6 +150,7 @@ exports.deleteProduct = async (req, res) => {
       return res.status(404).json({ code: 404, message: '产品未找到，可能已被删除' });
     }
 
+    void notifySkuUpdated('delete');
     res.status(200).json({ code: 200, message: '产品删除成功' });
   } catch (error) {
     console.error('删除产品失败：', error);

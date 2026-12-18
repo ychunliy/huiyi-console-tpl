@@ -1,5 +1,6 @@
 // 产品系列管理：查询 / 新增 / 删除
 const db = require('../config/db');
+const { notifySkuUpdated } = require('../services/sku-notification.service');
 
 // 1. 系列列表（含各系列产品数）
 exports.getSeries = async (_req, res) => {
@@ -66,6 +67,9 @@ exports.updateSeries = async (req, res) => {
     await db.query('UPDATE product_series SET name = ? WHERE id = ?', [newName, req.params.id]);
     const [affected] = await db.query('UPDATE products SET series = ? WHERE series = ?', [newName, oldName]);
 
+    // 系列改名会批量改写 SKU，只发一条通知。
+    const count = affected.changedRows ?? affected.affectedRows;
+    if (count > 0) void notifySkuUpdated('update', count);
     res.json({
       code: 200,
       message: '修改成功',

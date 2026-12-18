@@ -31,6 +31,11 @@
       <el-select v-model="filterSeries" :placeholder='$t("全部系列")' clearable class="series-filter" @change="handleSearch">
         <el-option v-for="s in seriesOptions" :key="s" :label="s" :value="s"></el-option>
       </el-select>
+      <el-select v-model="filterStatus" :placeholder="$t('产品状态')" :aria-label="$t('产品状态')"
+        clearable class="status-filter" @change="handleSearch">
+        <el-option v-for="status in productStatuses" :key="status" :label="$t(status)" :value="status" />
+      </el-select>
+      <PriceFilter v-model="priceFilter" @change="handleSearch" />
       <el-button v-if="canManage" @click="seriesDialogVisible = true">
         <el-icon style="margin-right: 4px;"><Setting /></el-icon>
         {{ $t("管理系列") }}
@@ -38,232 +43,27 @@
     </div>
 
     <div class="table-container">
-      <el-table :data="tableData" style="width: 100%" height="calc(100vh - 230px)" v-loading="loading" stripe>
-        <el-table-column prop="sku" label="SKU" fixed="left" width="130">
-          <template #default="{ row }">{{ row.sku || '-' }}</template>
-        </el-table-column>
-        <el-table-column :label='$t("产品图片")' fixed="left" width="80" align="center">
+      <el-table
+        :key="filterSeries" :data="tableData" style="width: 100%" height="calc(100vh - 230px)"
+        :tooltip-options="{ popperClass: 'product-cell-tooltip' }"
+        v-loading="loading" stripe scrollbar-always-on
+      >
+        <el-table-column
+          v-for="field in columns" :key="field.key" :prop="field.key" :label="field.label"
+          :fixed="field.key === 'sku' ? 'left' : false" :width="field.width"
+          :align="field.type === 'image' ? 'center' : field.numeric ? 'right' : 'left'"
+          :show-overflow-tooltip="field.type !== 'image' && field.key !== 'product_code'"
+        >
           <template #default="{ row }">
-            <div class="product-image-cell">
-              <img
-                v-if="getProductImage(row)"
-                :src="getImgSrc(row)"
-                @error="onImgError"
-                @load="onImgLoad"
-                :style="{ display: imgLoadedMap[row.id] !== false ? '' : 'none' }"
-                alt=""
-              />
-              <div v-if="!getProductImage(row) || imgLoadedMap[row.id] === false" class="no-image-placeholder">{{ $t("无图") }}</div>
-            </div>
-          </template>
-        </el-table-column>
-        <el-table-column prop="product_code" :label='$t("产品编号")' fixed="left" width="110">
-          <template #default="{ row }">{{ row.product_code || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="series" :label='$t("系列")' min-width="130">
-          <template #default="{ row }">
-            <el-tag :type="getSeriesTagType(row.series)">{{ row.series || '-' }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="series_code" :label='$t("系列编号")' min-width="110">
-          <template #default="{ row }">{{ row.series_code || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="product_status" :label='$t("产品状态")' min-width="110">
-          <template #default="{ row }">
-            <el-tag :type="getStatusType(row.product_status)">{{ $t(row.product_status || '-') }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="ean_code" :label='$t("EAN码")' min-width="130">
-          <template #default="{ row }">{{ row.ean_code || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="us_barcode" :label='$t("美国条形码编号")' min-width="150">
-          <template #default="{ row }">{{ row.us_barcode || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="hs_code" :label='$t("海关编码")' min-width="120">
-          <template #default="{ row }">{{ row.hs_code || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="product_name" :label='$t("产品名称")' min-width="160">
-          <template #default="{ row }">
-            <el-tooltip :content="row.product_name || ''" placement="top" effect="dark" popper-class="wrap-tooltip">
-              <span class="cell-ellipsis">{{ row.product_name || '-' }}</span>
-            </el-tooltip>
-          </template>
-        </el-table-column>
-        <el-table-column prop="english_name" :label='$t("英文产品名称")' min-width="140">
-          <template #default="{ row }">
-            <el-tooltip :content="row.english_name || ''" placement="top" effect="dark" popper-class="wrap-tooltip">
-              <span class="cell-ellipsis">{{ row.english_name || '-' }}</span>
-            </el-tooltip>
-          </template>
-        </el-table-column>
-        <el-table-column prop="package_english_name" :label='$t("产品包装英文名称")' min-width="150">
-          <template #default="{ row }">
-            <el-tooltip :content="row.package_english_name || ''" placement="top" effect="dark" popper-class="wrap-tooltip">
-              <span class="cell-ellipsis">{{ row.package_english_name || '-' }}</span>
-            </el-tooltip>
-          </template>
-        </el-table-column>
-        <el-table-column prop="model" :label='$t("型号")' min-width="100">
-          <template #default="{ row }">
-            <el-tooltip :content="$t(row.model || '')" placement="top" effect="dark" popper-class="wrap-tooltip">
-              <span class="cell-ellipsis">{{ row.model || '-' }}</span>
-            </el-tooltip>
-          </template>
-        </el-table-column>
-        <el-table-column prop="china_retail_price" :label='$t("中国零售价")' min-width="110" align="right">
-          <template #default="{ row }">{{ row.china_retail_price || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="usd_price" :label='$t("美国（USD）")' min-width="110" align="right">
-          <template #default="{ row }">{{ row.usd_price || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="eur_price" :label='$t("欧洲（€）")' min-width="110" align="right">
-          <template #default="{ row }">{{ row.eur_price || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="compatible_vehicles" :label='$t("适配车型")' min-width="150">
-          <template #default="{ row }">
-            <el-tooltip :content="$t(row.compatible_vehicles || '')" placement="top" effect="dark" popper-class="wrap-tooltip">
-              <span class="cell-ellipsis">{{ row.compatible_vehicles || '-' }}</span>
-            </el-tooltip>
-          </template>
-        </el-table-column>
-        <el-table-column prop="selling_points" :label='$t("产品卖点")' min-width="150">
-          <template #default="{ row }">
-            <el-tooltip :content="$t(row.selling_points || '')" placement="top" effect="dark" popper-class="wrap-tooltip">
-              <span class="cell-ellipsis">{{ row.selling_points || '-' }}</span>
-            </el-tooltip>
-          </template>
-        </el-table-column>
-        <el-table-column prop="specs" :label='$t("规格参数")' min-width="140">
-          <template #default="{ row }">
-            <el-tooltip :content="$t(row.specs || '')" placement="top" effect="dark" popper-class="wrap-tooltip">
-              <span class="cell-ellipsis">{{ row.specs || '-' }}</span>
-            </el-tooltip>
-          </template>
-        </el-table-column>
-        <el-table-column prop="standard_config" :label='$t("标准配置（改进后需要修改）")' min-width="200">
-          <template #default="{ row }">
-            <el-tooltip :content="$t(row.standard_config || '')" placement="top" effect="dark" popper-class="wrap-tooltip">
-              <span class="cell-ellipsis">{{ row.standard_config || '-' }}</span>
-            </el-tooltip>
-          </template>
-        </el-table-column>
-        <el-table-column prop="production_process" :label='$t("生产工艺")' min-width="110">
-          <template #default="{ row }">
-            <el-tooltip :content="$t(row.production_process || '')" placement="top" effect="dark" popper-class="wrap-tooltip">
-              <span class="cell-ellipsis">{{ row.production_process || '-' }}</span>
-            </el-tooltip>
-          </template>
-        </el-table-column>
-        <el-table-column prop="material" :label='$t("材料")' min-width="100">
-          <template #default="{ row }">
-            <el-tooltip :content="$t(row.material || '')" placement="top" effect="dark" popper-class="wrap-tooltip">
-              <span class="cell-ellipsis">{{ row.material || '-' }}</span>
-            </el-tooltip>
-          </template>
-        </el-table-column>
-        <el-table-column prop="color" :label='$t("颜色")' min-width="90">
-          <template #default="{ row }">{{ row.color || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="net_weight" :label='$t("产品净重（KG）")' min-width="110" align="right">
-          <template #default="{ row }">{{ row.net_weight || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="gross_weight" :label='$t("毛重（KG）（包含产品，包装）")' min-width="180" align="right">
-          <template #default="{ row }">{{ row.gross_weight || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="whole_box_weight" :label='$t("整箱毛重（KG）")' min-width="120" align="right">
-          <template #default="{ row }">{{ row.whole_box_weight || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="packaging_size" :label='$t("包装规格（MM）")' min-width="130">
-          <template #default="{ row }">{{ row.packaging_size || '-' }}</template>
-        </el-table-column>
-        <el-table-column :label='$t("品牌包装图片")' width="80" align="center">
-          <template #default="{ row }">
-            <div class="product-image-cell">
-              <img
-                v-if="getBrandPackageImage(row)"
-                :src="getBrandPackageImgSrc(row)"
-                @error="onImgError"
-                @load="onImgLoad"
-                :style="{ display: imgLoadedMap[row.id] !== false ? '' : 'none' }"
-                alt=""
-              />
-              <div v-if="!getBrandPackageImage(row) || imgLoadedMap[row.id] === false" class="no-image-placeholder">{{ $t("无图") }}</div>
-            </div>
-          </template>
-        </el-table-column>
-        <el-table-column prop="inner_box_size" :label='$t("内小箱规格（MM）")' min-width="150">
-          <template #default="{ row }">{{ row.inner_box_size || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="outer_box_size" :label='$t("外大箱规格（MM）")' min-width="150">
-          <template #default="{ row }">{{ row.outer_box_size || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="inner_box_qty" :label='$t("内箱装箱数量")' min-width="110">
-          <template #default="{ row }">{{ row.inner_box_qty || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="outer_box_qty" :label='$t("外箱装箱数量")' min-width="110" align="right">
-          <template #default="{ row }">{{ row.outer_box_qty || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="packing_qty" :label='$t("装箱数量")' min-width="90">
-          <template #default="{ row }">{{ row.packing_qty || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="moq" label="MOQ" min-width="80">
-          <template #default="{ row }">{{ row.moq || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="inner_box_sku" :label='$t("内箱SKU代码（ICS）")' min-width="150">
-          <template #default="{ row }">{{ row.inner_box_sku || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="outer_box_sku" :label='$t("外箱SKU代码(MCS)")' min-width="150">
-          <template #default="{ row }">{{ row.outer_box_sku || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="inner_barcode" :label='$t("内纸箱条形码（ICB）")' min-width="160">
-          <template #default="{ row }">{{ row.inner_barcode || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="product_supplying" :label='$t("产品供应中")' min-width="100">
-          <template #default="{ row }">{{ row.product_supplying || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="remark_2" :label='$t("备注（2）")' min-width="150">
-          <template #default="{ row }">
-            <el-tooltip :content="$t(row.remark_2 || '')" placement="top" effect="dark" popper-class="wrap-tooltip">
-              <span class="cell-ellipsis">{{ row.remark_2 || '-' }}</span>
-            </el-tooltip>
-          </template>
-        </el-table-column>
-        <el-table-column prop="cost_1" :label='$t("成本（1）")' min-width="90" align="right">
-          <template #default="{ row }">{{ row.cost_1 || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="suggested_price" :label='$t("建议销售价")' min-width="100" align="right">
-          <template #default="{ row }">{{ row.suggested_price || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="competitor_price_ql" :label='$t("海外竞对参考价-美（quadlock）")' min-width="200">
-          <template #default="{ row }">{{ row.competitor_price_ql || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="competitor_price_sp" :label='$t("海外竞对参考价-美（sp）")' min-width="180">
-          <template #default="{ row }">{{ row.competitor_price_sp || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="remark" :label='$t("备注")' min-width="150">
-          <template #default="{ row }">
-            <el-tooltip :content="row.remark || ''" placement="top" effect="dark" popper-class="wrap-tooltip">
-              <span class="cell-ellipsis">{{ row.remark || '-' }}</span>
-            </el-tooltip>
-          </template>
-        </el-table-column>
-        <el-table-column prop="cost" :label='$t("成本")' min-width="80" align="right">
-          <template #default="{ row }">{{ row.cost || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="suggested_price_1" :label='$t("建议销售价（1）")' min-width="110" align="right">
-          <template #default="{ row }">{{ row.suggested_price_1 || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="competitor_price_ql_num" :label='$t("海外竞对参考价-美：ql")' min-width="160" align="right">
-          <template #default="{ row }">{{ row.competitor_price_ql_num || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="competitor_price_sp_num" :label='$t("海外竞对参考价-美：SP")' min-width="160" align="right">
-          <template #default="{ row }">{{ row.competitor_price_sp_num || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="remark_1" :label='$t("备注（1）")' min-width="150">
-          <template #default="{ row }">
-            <el-tooltip :content="$t(row.remark_1 || '')" placement="top" effect="dark" popper-class="wrap-tooltip">
-              <span class="cell-ellipsis">{{ row.remark_1 || '-' }}</span>
-            </el-tooltip>
+            <ProductImages
+              v-if="field.type === 'image'" compact :alt="field.label"
+              :images="field.key === 'product_image' ? row.product_image || row.image : row[field.key]"
+            />
+            <el-tag v-else-if="field.key === 'series' && row.series" :type="getSeriesTagType(row.series)">{{ row.series }}</el-tag>
+            <el-tag v-else-if="field.key === 'product_status' && row.product_status" :type="getStatusType(row.product_status)">
+              {{ $t(row.product_status) }}
+            </el-tag>
+            <template v-else>{{ displayValue(row[field.key]) }}</template>
           </template>
         </el-table-column>
         <el-table-column fixed="right" :label='$t("操作")' width="150" align="center">
@@ -332,11 +132,14 @@
 <script lang="ts" setup>
 import { t } from '@/i18n';
 
-import { ref, reactive, nextTick, onMounted } from 'vue'
+import { ref, computed, nextTick, onMounted } from 'vue'
+import { productColumns, displayValue, productStatuses } from './fields'
 import { useRouter } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { Plus, Download, Setting } from '@element-plus/icons-vue'
-import request, { baseURL, downloadFile } from '@/utils/request'
+import ProductImages from './ProductImages.vue'
+import PriceFilter, { type PriceRange } from './PriceFilter.vue'
+import request, { downloadFile } from '@/utils/request'
 import {
   getProductSeries,
   addProductSeries,
@@ -350,22 +153,22 @@ const loading = ref(false)
 const tableData = ref<any[]>([])
 const searchKeyword = ref('')
 const filterSeries = ref('')
+const filterStatus = ref('')
+const priceFilter = ref<PriceRange>()
 const searchType = ref('all')
 const total = ref(0)
 const pageSize = ref(10)
 const currentPage = ref(1)
 
-const isSuperAdmin = ref(false)
 const canManage = ref(false)
 try {
   const stored = localStorage.getItem('userInfo')
   if (stored) {
     const info = JSON.parse(stored)
-    isSuperAdmin.value = info.role === 'super_admin'
     canManage.value = info.role === 'super_admin' || info.role === 'admin'
   }
 } catch {}
-const imgLoadedMap = reactive<Record<number, boolean>>({})
+const columns = computed(() => productColumns(filterSeries.value))
 
 const seriesOptions = ref<string[]>([])
 const seriesList = ref<ProductSeries[]>([])
@@ -474,83 +277,23 @@ const handleDeleteSeries = (series: ProductSeries) => {
   }).catch(() => {})
 }
 
-const onImgError = (e: Event) => {
-  const img = e.target as HTMLImageElement
-  const rowId = img.closest('tr')?.rowIndex
-  if (rowId) {
-    const row = tableData.value[rowId - 1]
-    if (row) imgLoadedMap[row.id] = false
-  }
-}
-
-const onImgLoad = (e: Event) => {
-  const img = e.target as HTMLImageElement
-  const rowId = img.closest('tr')?.rowIndex
-  if (rowId) {
-    const row = tableData.value[rowId - 1]
-    if (row) imgLoadedMap[row.id] = true
-  }
-}
-
-const isFeishuFileToken = (path: string) => {
-  return path && !path.startsWith('http') && !path.startsWith('/') && /^[a-zA-Z0-9]+$/.test(path)
-}
-
-const parseFirstImage = (value: any): string | null => {
-  if (!value) return null
-  let list: string[] = []
-  if (Array.isArray(value)) {
-    list = value.filter(Boolean)
-  } else if (typeof value === 'string') {
-    try {
-      const parsed = JSON.parse(value)
-      if (Array.isArray(parsed)) list = parsed.filter(Boolean)
-    } catch {
-      list = [value]
-    }
-  }
-  const first = list.find((item) => typeof item === 'string' && item && !isFeishuFileToken(item))
-  return first || null
-}
-
-const getProductImage = (row: any) => {
-  return parseFirstImage(row.product_image || row.image)
-}
-
-const getImgSrc = (row: any) => {
-  const path = getProductImage(row)
-  if (!path) return ''
-  if (path.startsWith('http')) return path
-  return baseURL + (path.startsWith('/') ? path : '/' + path)
-}
-
-const getBrandPackageImage = (row: any) => {
-  return parseFirstImage(row.brand_package_image)
-}
-
-const getBrandPackageImgSrc = (row: any) => {
-  const path = getBrandPackageImage(row)
-  if (!path) return ''
-  if (path.startsWith('http')) return path
-  return baseURL + (path.startsWith('/') ? path : '/' + path)
-}
+const SERIES_TAG_TYPES = ['primary', 'warning', 'success', 'info', 'danger'] as const
 
 const getStatusType = (status: string) => {
-  const map: Record<string, string> = {
+  const map: Record<string, typeof SERIES_TAG_TYPES[number]> = {
     '在线产品': 'success',
     '未在线产品': 'info',
     '清货待下架': 'warning',
     '强制淘汰': 'danger',
-    '可定制': ''
+    '下架': 'danger',
+    '可定制': 'info'
   }
   return map[status] || 'info'
 }
 
-const SERIES_TAG_TYPES = ['', 'warning', 'success', 'info', 'danger']
-
 const getSeriesTagType = (series: string) => {
-  const map: Record<string, string> = {
-    '单品系列': '',
+  const map: Record<string, typeof SERIES_TAG_TYPES[number]> = {
+    '单品系列': 'primary',
     'MS系列': 'warning',
     'MT系列': 'success',
     'MW系列': 'warning',
@@ -574,12 +317,26 @@ const handleEdit = (id: number) => {
 }
 
 const handleClick = () => {
-  router.push('/creatProduct')
+  router.push({ path: '/creatProduct', query: filterSeries.value ? { series: filterSeries.value } : {} })
+}
+
+const productFilters = () => {
+  const params = new URLSearchParams()
+  if (searchKeyword.value) params.set('keyword', searchKeyword.value)
+  if (filterSeries.value) params.set('series', filterSeries.value)
+  if (filterStatus.value) params.set('productStatus', filterStatus.value)
+  if (priceFilter.value) {
+    const { currency, minPrice, maxPrice } = priceFilter.value
+    params.set('currency', currency)
+    if (minPrice) params.set('minPrice', minPrice)
+    if (maxPrice) params.set('maxPrice', maxPrice)
+  }
+  return params
 }
 
 const handleExport = async () => {
   try {
-    await downloadFile('/api/export/products', '产品列表.xlsx')
+    await downloadFile(`/api/export/products?${productFilters()}`, '产品列表.xlsx')
     ElMessage.success(t("导出成功"))
   } catch {
     ElMessage.error(t("导出失败"))
@@ -596,31 +353,26 @@ const handlePageChange = (page: number) => {
   fetchProducts()
 }
 
+let latestRequest = 0
 const fetchProducts = async () => {
+  const requestId = ++latestRequest
   loading.value = true
   try {
-    const params = new URLSearchParams()
+    const params = productFilters()
     params.append('page', currentPage.value.toString())
     params.append('pageSize', pageSize.value.toString())
-    if (searchKeyword.value) {
-      params.append('keyword', searchKeyword.value)
-    }
-    if (filterSeries.value) {
-      params.append('series', filterSeries.value)
-    }
-
     const res = await request.get(`/api/products?${params.toString()}`)
+    if (requestId !== latestRequest) return
     if (res.data.code === 200 && res.data.data) {
       tableData.value = res.data.data.list || []
-      const keys = Object.keys(imgLoadedMap)
-      keys.forEach(k => delete imgLoadedMap[Number(k)])
       total.value = res.data.data.total || 0
     }
   } catch (error) {
+    if (requestId !== latestRequest) return
     console.error('获取数据失败', error)
     ElMessage.error(t("获取产品列表失败"))
   } finally {
-    loading.value = false
+    if (requestId === latestRequest) loading.value = false
   }
 }
 
@@ -655,6 +407,13 @@ onMounted(() => {
 </script>
 
 <style lang="scss" scoped>
+:global(.el-popper.product-cell-tooltip) {
+  box-sizing: border-box;
+  max-width: min(400px, calc(100vw - 24px));
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .container {
   background: #fff;
   padding: 24px;
@@ -671,20 +430,28 @@ onMounted(() => {
 .search-area {
   display: flex;
   gap: 12px;
+  flex-wrap: wrap;
   align-items: center;
   margin-bottom: 20px;
+
+  .el-button + .el-button { margin-left: 0; }
 
   .search-type-select {
     width: 160px;
   }
 
   .search-input {
-    width: 300px;
+    width: 240px;
   }
 
-  .series-filter {
-    width: 160px;
+  .series-filter, .status-filter {
+    width: 140px;
   }
+}
+
+// 窄屏下搜索框已说明搜索方式，省去只有一个选项的重复控件。
+@media (max-width: 1640px) {
+  .search-area .search-type-select { display: none; }
 }
 
 .series-add {
@@ -802,6 +569,8 @@ onMounted(() => {
     overflow: hidden;
     border: 1px solid #f1f5f9;
 
+    th.el-table__cell .cell { white-space: pre-line; }
+
     th.el-table__cell {
       background: #f8fafc;
       color: #64748b;
@@ -810,7 +579,7 @@ onMounted(() => {
       border-bottom: 1px solid #e2e8f0;
     }
 
-td.el-table__cell {
+    td.el-table__cell {
       color: #334155;
       font-size: 14px;
     }
@@ -860,52 +629,6 @@ td.el-table__cell {
     margin-top: auto;
     margin-bottom: 0;
     padding-top: 20px;
-  }
-}
-
-.product-image-cell {
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-  overflow: hidden;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-
-  img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-}
-
-.no-image-placeholder {
-  width: 44px;
-  height: 44px;
-  background: #f1f5f9;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  color: #94a3b8;
-  font-weight: 500;
-}
-</style>
-
-<style lang="scss">
-.cell-ellipsis {
-  display: inline-block;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  vertical-align: middle;
-}
-.wrap-tooltip {
-  max-width: 400px !important;
-  .el-tooltip__content {
-    white-space: pre-wrap !important;
-    word-break: break-all !important;
-    line-height: 1.6 !important;
   }
 }
 </style>

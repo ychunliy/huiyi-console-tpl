@@ -1,0 +1,66 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+
+const backend = path.resolve(__dirname, '..');
+const key = path.join(os.homedir(), '.ssh', 'huiyi_erp_ed25519');
+const target = 'root@8.166.118.182';
+const options = ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', '-o', 'StrictHostKeyChecking=yes',
+  '-o', 'IdentitiesOnly=yes', '-i', key];
+
+function run(command, args) {
+  const result = spawnSync(command, args, { cwd: backend, encoding: 'utf8', timeout: 900000 });
+  if (result.stdout) process.stdout.write(result.stdout);
+  if (result.stderr) process.stderr.write(result.stderr);
+  if (result.error) throw result.error;
+  assert.equal(result.status, 0, command + ' failed');
+  return result.stdout.trim().split(/\r?\n/).at(-1);
+}
+
+function node(script, ...args) {
+  return run(process.execPath, [path.join(__dirname, script), ...args]);
+}
+
+function main() {
+  const existingBatch = process.argv[2];
+  const batch = existingBatch ? path.resolve(existingBatch) : JSON.parse(node('download-u9-snapshot.js')).output;
+  if (!existingBatch) node('prepare-u9-batch.js', batch);
+  const metadata = JSON.parse(fs.readFileSync(path.join(batch, 'batch.json'), 'utf8'));
+  assert.match(metadata.sourceName, /^SO\d{8}\.xlsx$/);
+  node('import-u9-batch.cjs', 'local', 'preflight', batch);
+  const remote = run('ssh', [...options, target, 'mktemp -d /root/u9-daily.XXXXXXXX']);
+  assert.match(remote, /^\/root\/u9-daily\.[A-Za-z0-9]{8}$/);
+  const source = fs.readFileSync(path.join(backend, 'services', 'b2b-reconciliation.service.js'), 'utf8');
+  const portable = source.replace("require('./b2b-excel.service')",
+    "require('/www/wwwroot/console-tpl/backend/services/b2b-excel.service.js')");
+  assert.notEqual(source, portable);
+  const reconciliation = path.join(batch, 'reconciliation.cjs');
+  fs.writeFileSync(reconciliation, portable);
+  run('scp', [...options, path.join(__dirname, 'import-u9-batch.cjs'), reconciliation,
+    path.join(batch, 'batch.json'), path.join(batch, metadata.sourceName), target + ':' + remote + '/']);
+  const remoteImport = action => JSON.parse(run('ssh', [...options, target,
+    'umask 077 && cd ' + remote + ' && node import-u9-batch.cjs production ' + action]));
+  remoteImport('preflight');
+  const local = JSON.parse(node('import-u9-batch.cjs', 'local', 'apply', batch));
+  let production;
+  try {
+    production = remoteImport('apply');
+  } catch (error) {
+    fs.writeFileSync(path.join(batch, 'sync-result.json'), JSON.stringify({
+      status: 'PRODUCTION_FAILED', local, productionDirectory: remote, error: error.message,
+    }, null, 2));
+    throw error;
+  }
+  const report = { status: 'SYNC_VERIFIED', scope: metadata.scope, local, production };
+  fs.writeFileSync(path.join(batch, 'sync-result.json'), JSON.stringify(report, null, 2));
+  console.log(JSON.stringify({ status: report.status, ...metadata.expected, report: path.join(batch, 'sync-result.json') }));
+}
+
+try {
+  main();
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
+}

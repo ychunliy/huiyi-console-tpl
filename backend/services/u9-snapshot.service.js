@@ -31,7 +31,7 @@ const snapshotFields = [...inventoryFields, 'DocumentType.Name', 'SaleDepartment
   'PreRecMoneyAC',
   'TotalTaxTC', 'TotalTaxAC', 'TotalTaxFC', 'TC.Code', 'TC.Name',
   'SOLines.ItemInfo.ItemCode', 'SOLines.ItemInfo.ItemName', 'SOLines.ItemInfo.ItemID.SPECS',
-  'SOLines.OrderPriceTC', 'SOLines.OrderByQtyTU', 'SOLines.TotalMoneyTC', 'SOLines.TotalMoneyAC',
+  'SOLines.FinallyPriceTC', 'SOLines.OrderPriceTC', 'SOLines.OrderByQtyTU', 'SOLines.TotalMoneyTC', 'SOLines.TotalMoneyAC',
   'SOLines.TotalMoneyFC', 'SOLines.TaxMoneyTC', 'SOLines.TaxMoneyAC', 'SOLines.TaxMoneyFC',
   'SOLines.Memo', 'SOLines.DescFlexField.CombineName',
   'SOLines.SOLineSumInfo.SumRFMoneyAC', 'SOLines.SOLineSumInfo.SumRDMoneyAC',
@@ -106,4 +106,4 @@ async function downloadSnapshot(client, { now = new Date(), pageSize = 100, maxP
       repeatedDownloadMatched: true, duplicateOrders: 0, duplicateLines: 0, sha256: digest(first),
       full42FieldMappingVerified: false, databaseModified: false } };
 }
-module.exports = { dateWindow, filtersFor, inventoryFields, snapshotFields, inventory, downloadSnapshot };
+module.exports = { dateWindow, filtersFor, inventoryFields, snapshotFields, inventory, digest, downloadSnapshot };

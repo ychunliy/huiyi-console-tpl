@@ -1,0 +1,185 @@
+{
+  "imageMaxMB": 30,
+  "fields": {
+    "sku": {"header": "SKU", "placeholder": "请输入SKU"},
+    "series": {"header": "系列", "placeholder": "请选择系列"},
+    "series_code": {"header": "系列编号", "placeholder": "请输入系列编号"},
+    "product_code": {"header": "产品编号", "placeholder": "请输入产品编号"},
+    "product_image": {"header": "产品图片", "type": "image"},
+    "china_retail_price": {"header": "中国 (￥)", "placeholder": "请输入中国零售价"},
+    "usd_price": {"header": "美国（USD）", "placeholder": "请输入美国价格", "type": "number"},
+    "eur_price": {"header": "欧洲（€）", "placeholder": "请输入欧洲价格", "type": "number"},
+    "product_status": {"header": "产品状态", "placeholder": "请选择产品状态"},
+    "hs_code": {"header": "海关编码", "placeholder": "请输入海关编码"},
+    "ean_code": {"header": "EAN码", "placeholder": "请输入EAN码"},
+    "us_barcode": {"header": "美国条形码编号", "placeholder": "请输入美国条形码编号"},
+    "product_name": {"header": "产品名称", "placeholder": "请输入产品名称"},
+    "english_name": {"header": "英文产品名称", "placeholder": "请输入英文产品名称"},
+    "selling_points": {"header": "产品卖点", "placeholder": "请输入产品卖点", "type": "textarea"},
+    "specs": {"header": "规格参数", "placeholder": "请输入规格参数", "type": "textarea"},
+    "standard_config": {"header": "标准配置（改进后需要修改）", "placeholder": "请输入标准配置", "type": "textarea"},
+    "production_process": {"header": "生产工艺", "placeholder": "请输入生产工艺"},
+    "material": {"header": "材料", "placeholder": "请输入材料"},
+    "color": {"header": "颜色", "placeholder": "请选择或输入颜色"},
+    "net_weight": {"header": "产品净重（KG）", "placeholder": "请输入产品净重", "type": "number"},
+    "gross_weight": {"header": "毛重（KG）\n（包含产品，包装）", "placeholder": "请输入毛重", "type": "number"},
+    "inner_box_net_weight": {"header": "小箱净重\n(KG)", "type": "number"},
+    "inner_box_gross_weight": {"header": "小箱毛重\n(KG)", "type": "number"},
+    "outer_box_net_weight": {"header": "大箱净重 (KG)", "type": "number"},
+    "outer_box_gross_weight": {"header": "大箱毛重 (KG)", "type": "number"},
+    "whole_box_weight": {"header": "整箱毛重（KG）", "placeholder": "请输入整箱毛重", "type": "number"},
+    "packaging_size": {"header": "包装规格（MM）", "placeholder": "请输入包装规格"},
+    "inner_box_size": {"header": "内小箱规格（MM）", "placeholder": "请输入内小箱规格"},
+    "outer_box_size": {"header": "外大箱规格（MM）", "placeholder": "请输入外大箱规格"},
+    "inner_box_qty": {"header": "内箱装箱数量", "placeholder": "请输入内箱装箱数量"},
+    "outer_box_qty": {"header": "外箱装箱数量", "placeholder": "请输入外箱装箱数量", "type": "number"},
+    "sort_order": {"header": "排序序号"},
+    "package_english_name": {"header": "产品包装英文名称", "placeholder": "请输入产品包装英文名称"},
+    "model": {"header": "型号", "placeholder": "请输入型号"},
+    "compatible_vehicles": {"header": "适配车型", "placeholder": "请输入适配车型"},
+    "brand_package_image": {"header": "品牌包装图片", "type": "image"},
+    "packing_qty": {"header": "装箱数量", "placeholder": "请输入装箱数量", "type": "number"},
+    "moq": {"header": "MOQ", "placeholder": "请输入MOQ", "type": "number"},
+    "inner_box_sku": {"header": "内箱SKU代码（ICS）", "placeholder": "请输入内箱SKU代码"},
+    "outer_box_sku": {"header": "外箱SKU代码(MCS)", "placeholder": "请输入外箱SKU代码"},
+    "inner_barcode": {"header": "内纸箱条形码（ICB）", "placeholder": "请输入内纸箱条形码"},
+    "product_supplying": {"header": "产品供应中", "placeholder": "请选择供应状态"},
+    "remark_2": {"header": "备注（2）", "placeholder": "请输入备注（2）", "type": "textarea"},
+    "cost_1": {"header": "成本（1）", "placeholder": "请输入成本（1）"},
+    "suggested_price": {"header": "建议销售价", "placeholder": "请输入建议销售价"},
+    "competitor_price_ql": {"header": "海外竞对参考价-美（quadlock）", "placeholder": "请输入竞对参考价"},
+    "competitor_price_sp": {"header": "海外竞对参考价-美（sp）", "placeholder": "请输入竞对参考价"},
+    "remark": {"header": "备注", "placeholder": "请输入备注", "type": "textarea"},
+    "cost": {"header": "成本", "placeholder": "请输入成本"},
+    "suggested_price_1": {"header": "建议销售价（1）", "placeholder": "请输入建议销售价（1）"},
+    "competitor_price_ql_num": {"header": "海外竞对参考价-美：ql", "placeholder": "请输入ql竞对参考价"},
+    "competitor_price_sp_num": {"header": "海外竞对参考价-美：SP", "placeholder": "请输入SP竞对参考价", "type": "number"},
+    "remark_1": {"header": "备注（1）", "placeholder": "请输入备注（1）", "type": "textarea"},
+    "parent_record": {"header": "父记录"}
+  },
+  "aliases": {"骑行单品": "单品系列", "Air": "Air系列", "Pro": "Pro系列", "Ultra": "Ultra系列", "M66手机壳": "M66系列", "ST06双向充款": "ST06双向充系列", "CZ车载支架": "CZ车载支架系列", "运动相机支架": "GT运动相机系列"},
+  "layouts": {
+    "单品系列": {
+      "keys": [
+        "sku", "series", "series_code", "product_code", "product_image", "china_retail_price",
+        "usd_price", "eur_price", "product_status", "hs_code", "ean_code", "us_barcode",
+        "product_name", "english_name", "selling_points", "specs", "standard_config", "production_process",
+        "material", "color", "net_weight", "gross_weight", "inner_box_net_weight", "inner_box_gross_weight",
+        "outer_box_net_weight", "outer_box_gross_weight", "packaging_size", "inner_box_size", "outer_box_size", "inner_box_qty",
+        "outer_box_qty", "sort_order", "package_english_name", "model", "compatible_vehicles", "brand_package_image",
+        "packing_qty", "moq", "inner_box_sku", "outer_box_sku", "inner_barcode", "product_supplying",
+        "remark_2", "cost_1", "suggested_price", "competitor_price_ql", "competitor_price_sp", "remark",
+        "cost", "suggested_price_1", "competitor_price_ql_num", "competitor_price_sp_num", "remark_1", "parent_record"
+      ]
+    },
+    "Air系列": {
+      "headers": {"outer_box_gross_weight": "大箱毛重（KG）"},
+      "keys": [
+        "sku", "series", "series_code", "product_code", "product_image", "china_retail_price",
+        "usd_price", "eur_price", "product_status", "hs_code", "ean_code", "us_barcode",
+        "product_name", "english_name", "package_english_name", "inner_box_gross_weight", "packaging_size", "specs",
+        "competitor_price_ql", "material", "inner_box_size", "gross_weight", "remark_1", "outer_box_qty",
+        "competitor_price_sp", "inner_box_net_weight", "competitor_price_ql_num", "compatible_vehicles", "production_process", "selling_points",
+        "outer_box_gross_weight", "outer_box_size", "net_weight", "remark", "standard_config", "competitor_price_sp_num",
+        "outer_box_net_weight", "inner_box_qty", "color", "model", "cost_1", "remark_2",
+        "inner_box_sku", "product_supplying", "moq", "parent_record", "brand_package_image", "inner_barcode",
+        "suggested_price_1", "suggested_price", "packing_qty", "cost", "outer_box_sku"
+      ]
+    },
+    "Pro系列": {
+      "headers": {"outer_box_gross_weight": "大箱毛重（KG）"},
+      "keys": [
+        "sku", "series", "series_code", "product_code", "product_image", "china_retail_price",
+        "usd_price", "eur_price", "product_status", "hs_code", "ean_code", "us_barcode",
+        "product_name", "english_name", "package_english_name", "inner_box_net_weight", "inner_box_qty", "outer_box_gross_weight",
+        "specs", "net_weight", "outer_box_qty", "compatible_vehicles", "inner_box_size", "competitor_price_sp",
+        "color", "competitor_price_ql_num", "outer_box_net_weight", "material", "outer_box_size", "competitor_price_ql",
+        "competitor_price_sp_num", "packaging_size", "inner_box_gross_weight", "selling_points", "standard_config", "production_process",
+        "gross_weight", "parent_record", "suggested_price", "product_supplying", "model", "outer_box_sku",
+        "moq", "cost", "cost_1", "remark", "remark_2", "brand_package_image",
+        "remark_1", "inner_box_sku", "packing_qty", "inner_barcode", "suggested_price_1"
+      ]
+    },
+    "Pro系列三星孔专用": {
+      "headers": {"outer_box_gross_weight": "大箱毛重（KG）"},
+      "keys": [
+        "sku", "series", "series_code", "product_code", "product_image", "china_retail_price",
+        "usd_price", "eur_price", "product_status", "hs_code", "ean_code", "us_barcode",
+        "product_name", "english_name", "package_english_name", "standard_config", "competitor_price_ql_num", "outer_box_size",
+        "competitor_price_sp", "outer_box_net_weight", "specs", "competitor_price_ql", "competitor_price_sp_num", "gross_weight",
+        "outer_box_qty", "inner_box_net_weight", "inner_box_size", "packaging_size", "compatible_vehicles", "net_weight",
+        "production_process", "material", "color", "inner_box_qty", "outer_box_gross_weight", "selling_points",
+        "inner_box_gross_weight", "remark_2", "cost_1", "product_supplying", "cost", "remark_1",
+        "moq", "suggested_price_1", "model", "inner_box_sku", "packing_qty", "parent_record",
+        "outer_box_sku", "remark", "inner_barcode", "brand_package_image", "suggested_price"
+      ]
+    },
+    "Ultra系列": {
+      "headers": {"outer_box_gross_weight": "大箱毛重（KG）"},
+      "keys": [
+        "sku", "series", "series_code", "product_code", "product_image", "china_retail_price",
+        "usd_price", "eur_price", "product_status", "hs_code", "ean_code", "us_barcode",
+        "product_name", "english_name", "package_english_name", "inner_box_qty", "competitor_price_sp", "compatible_vehicles",
+        "packaging_size", "production_process", "outer_box_size", "net_weight", "competitor_price_ql", "specs",
+        "inner_box_size", "selling_points", "remark_1", "outer_box_gross_weight", "outer_box_qty", "inner_box_gross_weight",
+        "color", "competitor_price_sp_num", "standard_config", "gross_weight", "material", "remark",
+        "competitor_price_ql_num", "inner_box_net_weight", "outer_box_net_weight", "model", "brand_package_image", "parent_record",
+        "suggested_price", "product_supplying", "cost_1", "inner_box_sku", "moq", "outer_box_sku",
+        "packing_qty", "suggested_price_1", "remark_2", "inner_barcode", "cost"
+      ]
+    },
+    "M66系列": {
+      "headers": {"outer_box_gross_weight": "大箱毛重（KG）"},
+      "keys": [
+        "sku", "series", "series_code", "product_code", "product_image", "china_retail_price",
+        "usd_price", "eur_price", "product_status", "hs_code", "ean_code", "us_barcode",
+        "product_name", "english_name", "package_english_name", "outer_box_gross_weight", "production_process", "material",
+        "inner_box_gross_weight", "color", "brand_package_image", "gross_weight", "inner_box_net_weight", "model",
+        "net_weight", "packaging_size", "remark_1", "specs", "competitor_price_sp_num", "competitor_price_sp",
+        "selling_points", "standard_config", "outer_box_net_weight", "inner_box_size", "inner_box_qty", "competitor_price_ql_num",
+        "remark", "outer_box_size", "outer_box_qty", "competitor_price_ql", "suggested_price", "inner_box_sku",
+        "cost", "parent_record", "product_supplying", "suggested_price_1", "compatible_vehicles", "packing_qty",
+        "cost_1", "outer_box_sku", "moq", "remark_2", "inner_barcode"
+      ]
+    },
+    "ST06双向充系列": {
+      "keys": [
+        "sku", "series", "series_code", "product_code", "product_image", "china_retail_price",
+        "usd_price", "eur_price", "product_status", "hs_code", "ean_code", "us_barcode",
+        "product_name", "english_name", "package_english_name", "production_process", "compatible_vehicles", "specs",
+        "inner_box_qty", "whole_box_weight", "selling_points", "standard_config", "outer_box_size", "net_weight",
+        "color", "material", "gross_weight", "packaging_size", "inner_box_size", "outer_box_qty",
+        "cost", "cost_1", "competitor_price_sp", "suggested_price", "inner_box_sku", "remark_1",
+        "brand_package_image", "suggested_price_1", "competitor_price_ql_num", "remark_2", "remark", "competitor_price_ql",
+        "model", "competitor_price_sp_num", "product_supplying", "inner_barcode", "parent_record", "packing_qty",
+        "moq", "outer_box_sku"
+      ]
+    },
+    "CZ车载支架系列": {
+      "keys": [
+        "sku", "series", "series_code", "product_code", "product_image", "china_retail_price",
+        "usd_price", "eur_price", "product_status", "hs_code", "ean_code", "us_barcode",
+        "product_name", "english_name", "package_english_name", "gross_weight", "material", "selling_points",
+        "compatible_vehicles", "color", "specs", "net_weight", "packaging_size", "outer_box_qty",
+        "inner_box_qty", "standard_config", "production_process", "whole_box_weight", "outer_box_size", "inner_box_size",
+        "cost", "brand_package_image", "remark_1", "parent_record", "moq", "product_supplying",
+        "cost_1", "remark_2", "suggested_price", "competitor_price_sp_num", "model", "inner_box_sku",
+        "outer_box_sku", "competitor_price_ql", "competitor_price_sp", "suggested_price_1", "packing_qty", "competitor_price_ql_num",
+        "inner_barcode", "remark"
+      ]
+    },
+    "GT运动相机系列": {
+      "keys": [
+        "sku", "series", "series_code", "product_code", "product_image", "china_retail_price",
+        "usd_price", "eur_price", "product_status", "hs_code", "ean_code", "us_barcode",
+        "product_name", "english_name", "package_english_name", "outer_box_qty", "inner_box_qty", "outer_box_size",
+        "net_weight", "selling_points", "standard_config", "specs", "production_process", "material",
+        "whole_box_weight", "gross_weight", "inner_box_size", "packaging_size", "compatible_vehicles", "color",
+        "model", "parent_record", "cost_1", "competitor_price_ql_num", "remark_2", "brand_package_image",
+        "outer_box_sku", "moq", "inner_box_sku", "packing_qty", "suggested_price_1", "suggested_price",
+        "remark_1", "remark", "competitor_price_sp_num", "product_supplying", "cost", "inner_barcode",
+        "competitor_price_ql", "competitor_price_sp"
+      ]
+    }
+  }
+}

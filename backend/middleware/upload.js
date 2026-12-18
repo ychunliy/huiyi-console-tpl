@@ -1,6 +1,7 @@
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const { imageMaxMB } = require('../config/product-fields.json');
 
 const uploadDir = path.join(__dirname, '..', 'uploads');
 if (!fs.existsSync(uploadDir)) {
@@ -31,7 +32,8 @@ const fileFilter = (req, file, cb) => {
 const upload = multer({
   storage,
   fileFilter,
-  limits: { fileSize: 5 * 1024 * 1024 }
+  // Busboy emits the limit event at equality; allow exactly the advertised size.
+  limits: { fileSize: imageMaxMB * 1024 * 1024 + 1 }
 });
 
 module.exports = upload;
