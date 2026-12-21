@@ -11,7 +11,8 @@ const root = live ? '/www/wwwroot/console-tpl/backend' : path.resolve(__dirname,
 const requireApp = createRequire(path.join(root, 'app.js'));
 const tables = ['b2b_orders', 'b2b_order_items', 'b2b_import_files'];
 const batchDir = path.resolve(process.argv[4] || __dirname);
-const { sourceName, hash, expected, scope, createdAt } = JSON.parse(fs.readFileSync(path.join(batchDir, 'batch.json'), 'utf8'));
+const { sourceName, hash, expected, scope, createdAt, allowedMissingOrder } =
+  JSON.parse(fs.readFileSync(path.join(batchDir, 'batch.json'), 'utf8'));
 let directory, stage = 'validate', committed = false;
 
 function readSource(excel) {
@@ -127,9 +128,13 @@ async function main() {
     assert.equal(before[tables[1]].length,Number(counts.line_count));
     const changes = compareSnapshots(before[tables[1]],items,scope);
     const dates = new Map(before[tables[0]].map(o => [o.order_no,String(o.biz_date).slice(0,10)]));
+    const incomingOrderNumbers = new Set(orders.map(order => order.order_no));
     for (const {key} of changes.removed) {
-      const date = dates.get(JSON.parse(key)[1]);
-      assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(date) && date < scope.window.start,'Existing in-range row missing from workbook');
+      const [, orderNumber] = JSON.parse(key);
+      const date = dates.get(orderNumber);
+      const allowedRemoval = orderNumber === allowedMissingOrder && !incomingOrderNumbers.has(orderNumber);
+      assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(date) && (date < scope.window.start || allowedRemoval),
+        `Existing in-range row missing from workbook: ${orderNumber}`);
     }
     write('changes.json',changes);
     if (before[tables[2]].length === 1 && before[tables[2]][0].file_hash === hash && !changes.changed.length && !changes.removed.length && !changes.added.length) {

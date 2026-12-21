@@ -24,11 +24,20 @@ function node(script, ...args) {
 }
 
 function main() {
-  const existingBatch = process.argv[2];
+  const argument = process.argv[2];
+  const missingOrder = argument?.match(/^--allow-missing-order=([A-Za-z0-9_-]+)$/)?.[1];
+  assert.ok(process.argv.length <= 3 && (!argument?.startsWith('--') || missingOrder),
+    'Expected a batch path or --allow-missing-order=<order number>');
+  const existingBatch = missingOrder ? undefined : argument;
   const batch = existingBatch ? path.resolve(existingBatch) : JSON.parse(node('download-u9-snapshot.js')).output;
   if (!existingBatch) node('prepare-u9-batch.js', batch);
-  const metadata = JSON.parse(fs.readFileSync(path.join(batch, 'batch.json'), 'utf8'));
+  const manifest = path.join(batch, 'batch.json');
+  const metadata = JSON.parse(fs.readFileSync(manifest, 'utf8'));
   assert.match(metadata.sourceName, /^SO\d{8}\.xlsx$/);
+  if (missingOrder) {
+    metadata.allowedMissingOrder = missingOrder;
+    fs.writeFileSync(manifest, JSON.stringify(metadata, null, 2));
+  }
   node('import-u9-batch.cjs', 'local', 'preflight', batch);
   const remote = run('ssh', [...options, target, 'mktemp -d /root/u9-daily.XXXXXXXX']);
   assert.match(remote, /^\/root\/u9-daily\.[A-Za-z0-9]{8}$/);
@@ -49,11 +58,13 @@ function main() {
     production = remoteImport('apply');
   } catch (error) {
     fs.writeFileSync(path.join(batch, 'sync-result.json'), JSON.stringify({
-      status: 'PRODUCTION_FAILED', local, productionDirectory: remote, error: error.message,
+      status: 'PRODUCTION_FAILED', allowedMissingOrder: metadata.allowedMissingOrder,
+      local, productionDirectory: remote, error: error.message,
     }, null, 2));
     throw error;
   }
-  const report = { status: 'SYNC_VERIFIED', scope: metadata.scope, local, production };
+  const report = { status: 'SYNC_VERIFIED', scope: metadata.scope,
+    allowedMissingOrder: metadata.allowedMissingOrder, local, production };
   fs.writeFileSync(path.join(batch, 'sync-result.json'), JSON.stringify(report, null, 2));
   console.log(JSON.stringify({ status: report.status, ...metadata.expected, report: path.join(batch, 'sync-result.json') }));
 }
