@@ -89,6 +89,7 @@ app.use('/api/orders', orderRoutes);
 // 挂载B端订单路由
 const b2bOrderRoutes = require('./routes/b2b-orders.routes');
 app.use('/api/b2b-orders', b2bOrderRoutes);
+app.use('/api/shop-stats', require('./routes/shop-stats.routes'));
 
 // 素材与 H5 账号管理：沿用 ERP JWT 和角色模块权限
 app.use('/api/media-admin', require('./routes/media-admin.routes'));

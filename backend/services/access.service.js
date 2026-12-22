@@ -57,6 +57,7 @@ function moduleForRequest(path, method) {
   if (/^\/tasks(?:\/|$)/.test(path)) return ['tasks'];
   if (/^\/orders(?:\/|$)/.test(path)) return ['orders'];
   if (/^\/b2b-orders(?:\/|$)/.test(path)) return ['b2b_orders'];
+  if (path === '/shop-stats' && method === 'GET') return ['shop_stats'];
   if (/^\/douyin(?:\/|$)/.test(path)) return ['shop_stats', 'logistics'];
   if (/^\/upload(?:\/|$)/.test(path)) return ['products'];
   if (path === '/export/products') return ['products'];
