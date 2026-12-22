@@ -7,7 +7,7 @@
         <p>{{ $t("各店铺订单与销售表现概览") }}</p>
       </div>
       <div class="head-right">
-        <el-select v-model="platformFilter" class="platform-select order-platform" :aria-label="$t('平台')" @change="load">
+        <el-select v-model="platformFilter" class="platform-select order-platform" :aria-label="$t('平台')" @change="rankingMetric = undefined; load()">
           <el-option :label="$t('全部平台')" value="all" />
           <el-option v-for="key in report?.platforms" :key="key" :label="platformName(key)" :value="key" />
         </el-select>
@@ -77,27 +77,26 @@
           <!-- 第一行：店铺表现 + 状态环形 -->
           <div class="chart-row">
             <section class="panel span-8">
-              <header class="panel-head">
-                <h3>{{ $t("店铺表现") }}</h3>
-                <span v-if="shopStats.length" class="panel-hint">
-                  {{ shopStats.length }} {{ $t('家店铺') }} · {{ hasShopSales ? currency + ' · ' + $t('按销售额排序') : $t('按订单数') }}
-                </span>
+              <header class="panel-head group-head">
+                <div>
+                  <h3>{{ $t(performanceTitle) }}</h3>
+                  <p class="panel-desc">{{ groupSummary }} · {{ bySales ? currency + ' · ' + $t('按销售额排序') : $t('按订单数') }}</p>
+                </div>
+                <div v-if="hasSales" class="metric-switch">
+                  <button type="button" class="metric-orders" :class="{ active: !bySales }" :aria-pressed="!bySales" @click="rankingMetric = 'orders'">{{ $t('订单量') }}</button>
+                  <button type="button" class="metric-sales" :class="{ active: bySales }" :aria-pressed="bySales" @click="rankingMetric = 'sales'">{{ $t('销售额') }}</button>
+                </div>
               </header>
-              <el-empty
-                v-if="!shopStats.length"
-                :description="platformFilter === 'b2b' ? $t('B端按部门统计，不参与店铺排名') : $t('本期暂无C端店铺订单')"
-                :image-size="72"
-              />
-              <div v-else class="shop-list">
+              <div class="shop-list" :class="{ 'departments-only': departmentsOnly && !bySales }">
                 <div v-for="(s, i) in shopStats" :key="s.id" class="shop-row">
-                  <span class="rank" :class="{ 'is-top': i < 3 && (!hasShopSales || s.sales !== null) }">{{ hasShopSales && s.sales === null ? '—' : i + 1 }}</span>
+                  <span class="rank" :class="{ 'is-top': i < 3 && (!bySales || s.sales !== null) }">{{ bySales && s.sales === null ? '—' : i + 1 }}</span>
                   <div class="shop-meta">
                     <div class="shop-name" :title="s.shopName">{{ s.shopName }}</div>
-                    <div class="shop-sub">
-                      <span class="platform-chip" :style="{ color: s.color, background: s.colorSoft }">{{ s.platformLabel }}</span>
-                      <span v-if="hasShopSales">{{ s.orders }} {{ $t("单") }}</span>
-                      <span v-if="s.sales !== null" class="sep">·</span>
-                      <span v-if="s.sales !== null">{{ $t('客单') }} {{ formatMoney(s.avgValue) }}</span>
+                    <div v-if="!departmentsOnly || bySales" class="shop-sub">
+                      <span v-if="!departmentsOnly" class="platform-chip" :style="{ color: s.color, background: s.colorSoft }">{{ s.platformLabel }}</span>
+                      <span v-if="bySales">{{ s.orders.toLocaleString(locale) }} {{ $t('单') }}</span>
+                      <span v-if="bySales && s.sales !== null" class="sep">·</span>
+                      <span v-if="bySales && s.sales !== null">{{ $t('客单') }} {{ formatMoney(s.avgValue) }}</span>
                     </div>
                   </div>
                   <div class="shop-bar">
@@ -106,8 +105,9 @@
                     </div>
                   </div>
                   <div class="shop-sales">
-                    <div class="value">{{ hasShopSales ? formatMoney(s.sales) : s.orders + ' ' + $t('单') }}</div>
-                    <div v-if="s.salesDelta !== null" class="delta" :class="s.salesDelta >= 0 ? 'up' : 'down'">
+                    <div class="value">{{ bySales ? formatMoney(s.sales) : s.orders.toLocaleString(locale) + ' ' + $t('单') }}</div>
+                    <div v-if="!bySales" class="order-share">{{ (s.orders / totalOrders * 100).toFixed(1) }}%</div>
+                    <div v-else-if="s.salesDelta !== null" class="delta" :class="s.salesDelta >= 0 ? 'up' : 'down'">
                       {{ s.salesDelta === 0 ? '' : s.salesDelta > 0 ? '▲' : '▼' }} {{ Math.abs(s.salesDelta).toFixed(1) }}%
                     </div>
                   </div>
@@ -120,13 +120,14 @@
                 <h3>{{ $t("订单状态分布") }}</h3>
               </header>
               <div class="donut-wrap">
-                <svg class="donut" viewBox="0 0 160 160">
+                <svg class="donut" viewBox="0 0 160 160" @pointermove="hoverDonut" @pointerleave="clearHover">
                   <g transform="rotate(-90 80 80)">
                     <circle cx="80" cy="80" r="58" fill="none" stroke="#f1f5f9" stroke-width="20" />
                     <circle
                       v-for="seg in statusSegments" :key="seg.key"
                       cx="80" cy="80" r="58" fill="none"
-                      :stroke="seg.color" stroke-width="20"
+                      :stroke="seg.color" :stroke-width="hover?.status === seg.key ? 24 : 20"
+                      :opacity="hover?.status && hover.status !== seg.key ? 0.45 : 1"
                       :stroke-dasharray="seg.dash" :stroke-dashoffset="seg.offset"
                     />
                   </g>
@@ -134,7 +135,8 @@
                   <text x="80" y="97" text-anchor="middle" class="donut-cap">{{ $t("总订单") }}</text>
                 </svg>
                 <ul class="donut-legend">
-                  <li v-for="seg in statusSegments" :key="seg.key">
+                  <li v-for="seg in statusSegments" :key="seg.key" :class="{ highlighted: hover?.status === seg.key }"
+                    @pointermove="hoverStatus($event, seg)" @pointerleave="clearHover">
                     <span class="dot" :style="{ background: seg.color }"></span>
                     <span class="lg-label">{{ $t(seg.label) }}</span>
                     <span class="lg-val">{{ seg.count }}</span>
@@ -171,7 +173,8 @@
               <el-empty v-if="!trend.length" :description="$t('暂无带日期的订单')" :image-size="72" />
               <el-empty v-else-if="metric === 'sales' && !hasSales" :description="noSales" :image-size="72" />
               <div v-else class="chart-body">
-                <svg class="chart-svg" viewBox="0 0 760 260" preserveAspectRatio="xMidYMid meet">
+                <svg class="chart-svg" viewBox="0 0 760 260" preserveAspectRatio="xMidYMid meet"
+                  @pointermove="hoverTrend($event, 'trend')" @pointerleave="clearHover">
                   <defs>
                     <linearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" :stop-color="metricColor" stop-opacity="0.28" />
@@ -199,6 +202,10 @@
                     :cx="p.x" :cy="p.y" :r="trend.length <= 7 ? 3.5 : 0"
                     fill="#fff" :stroke="metricColor" stroke-width="2"
                   />
+                  <g v-if="hover?.chart === 'trend' && hover.point" class="chart-cursor">
+                    <line :x1="hover.point.x" :x2="hover.point.x" :y1="CH.t" :y2="CH.h - CH.b" />
+                    <circle :cx="hover.point.x" :cy="hover.point.y" r="5" :fill="hover.point.color" />
+                  </g>
                 </svg>
               </div>
             </section>
@@ -225,17 +232,13 @@
           <div class="chart-row">
             <section class="panel span-7">
               <header class="panel-head">
-                <h3>{{ $t("各店铺订单趋势") }}</h3>
-                <span class="panel-hint">{{ $t('C端店铺') }} · {{ trendScope }}</span>
+                <h3>{{ $t(groupTrendTitle) }}</h3>
+                <span class="panel-hint">{{ trendScope }}</span>
               </header>
               <el-empty v-if="!trend.length" :description="$t('暂无带日期的订单')" :image-size="72" />
-              <el-empty
-                v-else-if="!multiSeries.length"
-                :description="platformFilter === 'b2b' ? $t('B端按部门统计，不参与店铺趋势') : $t('本期暂无C端店铺订单')"
-                :image-size="72"
-              />
               <div v-else class="chart-body">
-                <svg class="chart-svg" viewBox="0 0 760 260" preserveAspectRatio="xMidYMid meet">
+                <svg class="chart-svg" viewBox="0 0 760 260" preserveAspectRatio="xMidYMid meet"
+                  @pointermove="hoverTrend($event, 'multi')" @pointerleave="clearHover">
                   <g v-for="(t, i) in multiYLabels" :key="`my-${i}`">
                     <line
                       :x1="CH.l" :y1="t.y" :x2="CH.w - CH.r" :y2="t.y"
@@ -247,15 +250,21 @@
                     v-for="(t, i) in trendXLabels" :key="`mx-${i}`"
                     :x="t.x" :y="CH.h - 8" text-anchor="middle" class="axis-text"
                   >{{ t.label }}</text>
-                  <g v-for="s in multiSeries" :key="s.id">
+                  <g v-for="s in multiSeries" :key="s.id" :data-series="s.id"
+                    :opacity="hover?.series && hover.series !== s.id ? 0.28 : 1">
                     <circle v-if="s.point" :cx="s.point.x" :cy="s.point.y" r="3.5" :fill="s.color" />
-                    <path v-else :d="s.path" fill="none" :stroke="s.color" stroke-width="2" stroke-linejoin="round" opacity="0.92" />
+                    <path v-else :d="s.path" fill="none" :stroke="s.color" :stroke-width="hover?.series === s.id ? 3.5 : 2" stroke-linejoin="round" opacity="0.92" />
+                  </g>
+                  <g v-if="hover?.chart === 'multi' && hover.point" class="chart-cursor">
+                    <line :x1="hover.point.x" :x2="hover.point.x" :y1="CH.t" :y2="CH.h - CH.b" />
+                    <circle :cx="hover.point.x" :cy="hover.point.y" r="5" :fill="hover.point.color" />
                   </g>
                 </svg>
                 <ul class="line-legend">
-                  <li v-for="s in multiSeries" :key="s.id">
+                  <li v-for="s in multiSeries" :key="s.id" :class="{ highlighted: hover?.series === s.id }"
+                    @pointermove="hoverSeries($event, s)" @pointerleave="clearHover">
                     <span class="line-dash" :style="{ background: s.color }"></span>
-                    <span class="lg-label" :title="s.title">{{ s.label }}</span>
+                    <span class="lg-label">{{ s.label }}</span>
                   </li>
                 </ul>
               </div>
@@ -269,7 +278,8 @@
               <el-empty v-if="!hasSales" :description="noSales" :image-size="72" />
               <div v-else class="price-chart">
                 <div class="price-bars">
-                  <div v-for="b in priceBands" :key="b.label" class="price-item">
+                  <div v-for="b in priceBands" :key="b.label" class="price-item"
+                    @pointermove="hoverBand($event, b)" @pointerleave="clearHover">
                     <span class="price-count">{{ b.count }}</span>
                     <div class="price-track">
                       <div class="price-bar" :style="{ height: b.height + '%' }"></div>
@@ -286,6 +296,16 @@
         </template>
       </template>
     </div>
+    <Teleport to="body">
+      <div v-if="hover" class="chart-tooltip" role="tooltip" :style="hover.position">
+        <strong>{{ hover.title }}</strong>
+        <div v-for="(row, i) in hover.rows" :key="i" class="tip-row" :class="{ emphasis: row.active }">
+          <i :style="{ background: row.color }"></i>
+          <span>{{ row.label }}</span>
+          <b>{{ row.value }}</b>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -302,12 +322,14 @@ const currencyFilter = ref('auto')
 const shippingFilter = ref<ShippingFilter>('all')
 const performanceOnly = ref(false)
 const metric = ref<'orders' | 'sales'>('orders')
+const rankingMetric = ref<'orders' | 'sales'>()
 const report = shallowRef<ShopStatsData>()
 const loading = ref(true)
 const errorMessage = ref('')
 let pending: AbortController | undefined
 
 async function load() {
+  clearHover()
   pending?.abort()
   const controller = new AbortController()
   pending = controller
@@ -321,6 +343,7 @@ async function load() {
     if (controller.signal.aborted) return
     if (data.code !== 200 || !data.data) throw new Error('Invalid report')
     report.value = data.data
+    if (!hasSales.value) metric.value = 'orders'
   } catch (error) {
     if (controller.signal.aborted) return
     errorMessage.value = (isAxiosError(error) && error.response?.data?.message) || t('店铺数据加载失败，请重试')
@@ -376,14 +399,24 @@ const statusSegments = computed(() => {
   })
 })
 const palette = ['#3b82f6', '#0d9488', '#8b5cf6', '#ea580c', '#db2777', '#0891b2', '#65a30d', '#b45309', '#4f46e5', '#dc2626', '#475569', '#a21caf', '#0284c7', '#16a34a', '#ca8a04']
-// B端以部门分组，仅参与全局汇总，不参与店铺排名和店铺趋势。
-const stores = computed(() => (report.value?.shopStats ?? []).filter(shop => shop.platform !== 'b2b'))
-const hasShopSales = computed(() => stores.value.some(shop => shop.sales !== null))
+// 后端按来源、平台和名称分组，部门与同名店铺各自保留。
+const groups = computed(() => report.value?.shopStats ?? [])
+const departmentCount = computed(() => groups.value.filter(group => group.platform === 'b2b').length)
+const storeCount = computed(() => groups.value.length - departmentCount.value)
+const departmentsOnly = computed(() => departmentCount.value > 0 && !storeCount.value)
+const performanceTitle = computed(() => departmentsOnly.value ? '部门表现' : departmentCount.value ? '店铺与部门表现' : '店铺表现')
+const groupTrendTitle = computed(() => departmentsOnly.value ? '各部门订单趋势' : departmentCount.value ? '店铺与部门订单趋势' : '各店铺订单趋势')
+const groupSummary = computed(() => [
+  storeCount.value && storeCount.value + ' ' + t('家店铺'),
+  departmentCount.value && departmentCount.value + ' ' + t('个部门')
+].filter(Boolean).join(' · '))
+// 混合展示时默认按订单量比较，避免缺少币种的部门在销售额榜单上没有排名。
+const bySales = computed(() => hasSales.value && (rankingMetric.value ?? (departmentCount.value ? 'orders' : 'sales')) === 'sales')
 const shopStats = computed(() => {
-  const shops = stores.value
+  const shops = bySales.value ? groups.value : [...groups.value].sort((a, b) => b.orders - a.orders || a.id.localeCompare(b.id))
   const ids = shops.map(shop => shop.id).sort()
   const colors = new Map(ids.map((id, i) => [id, palette[i % palette.length]]))
-  const weight = (s: typeof shops[number]) => hasShopSales.value ? s.sales ?? 0 : s.orders
+  const weight = (s: typeof shops[number]) => bySales.value ? s.sales ?? 0 : s.orders
   const max = Math.max(...shops.map(weight), 1)
   return shops.map(shop => {
     const color = colors.get(shop.id)!
@@ -469,9 +502,10 @@ const multiYLabels = computed(() => yLabels(multiMax.value))
 const multiSeries = computed(() => shopStats.value.map(shop => {
   const points = toPoints(shop.trendValues, multiMax.value)
   const platform = shop.platform === 'shopify' ? t('独立站') : shop.platformLabel
-  const label = shop.shopName.includes(platform) ? shop.shopName : `${shop.shopName}（${platform}）`
+  const label = departmentsOnly.value || shop.shopName.includes(platform) ? shop.shopName : `${shop.shopName}（${platform}）`
   return {
     id: shop.id, color: shop.color, label, title: `${shop.platformLabel} · ${shop.shopName}`,
+    points, orders: shop.orders, values: shop.trendValues,
     path: smoothPath(points), point: points.length === 1 ? points[0] : null
   }
 }))
@@ -490,6 +524,92 @@ const priceBands = computed(() => {
   }))
 })
 const topPriceBand = computed(() => priceBands.value.slice().sort((a, b) => b.count - a.count)[0])
+
+// 图表统一使用视口坐标定位浮层；SVG 数据点按实际缩放和留白反算。
+type TipRow = { label: string; value: string; color: string; active?: boolean }
+type Highlight = {
+  chart?: 'trend' | 'multi'
+  series?: string
+  status?: string
+  point?: { x: number; y: number; color: string }
+}
+const hover = shallowRef<Highlight & { title: string; rows: TipRow[]; position: Record<string, string> }>()
+const clearHover = () => { hover.value = undefined }
+const orderCount = (count: number) => count.toLocaleString(locale.value) + ' ' + t('单')
+function showTip(event: PointerEvent, title: string, rows: TipRow[], highlight: Highlight = {}) {
+  const { clientX: x, clientY: y } = event
+  const position = {
+    left: Math.max(8, Math.min(x + 16, window.innerWidth - 328)) + 'px',
+    ...(y < window.innerHeight / 2 ? { top: y + 14 + 'px' } : { bottom: window.innerHeight - y + 14 + 'px' })
+  }
+  hover.value = { title, rows, position, ...highlight }
+}
+function svgPosition(event: PointerEvent) {
+  const matrix = (event.currentTarget as SVGSVGElement).getScreenCTM()
+  return matrix && new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse())
+}
+
+type Segment = typeof statusSegments.value[number]
+function hoverStatus(event: PointerEvent, selected?: Segment) {
+  const rows = (selected ? [selected] : statusSegments.value).map(seg => ({
+    label: t(seg.label), value: orderCount(seg.count) + ' · ' + seg.percent + '%', color: seg.color
+  }))
+  showTip(event, t('总订单') + ' · ' + orderCount(totalOrders.value), rows, { status: selected?.key })
+}
+function hoverDonut(event: PointerEvent) {
+  const p = svgPosition(event)
+  if (!p) return clearHover()
+  const dx = p.x - 80, dy = p.y - 80
+  const radius = Math.hypot(dx, dy)
+  if (radius > 71) return clearHover()
+  if (radius < 46) return hoverStatus(event)
+  // 圆环从十二点方向顺时针绘制；按实际弧长定位，跳过零单扇区。
+  const length = (Math.atan2(dx, -dy) / (Math.PI * 2) + 1) % 1 * CIRC
+  hoverStatus(event, statusSegments.value.find(seg => seg.count && length < -seg.offset + seg.count / totalOrders.value * CIRC))
+}
+function hoverBand(event: PointerEvent, band: typeof priceBands.value[number]) {
+  showTip(event, currency.value + ' · ' + band.label, [
+    { label: t('订单量'), value: orderCount(band.count) + ' · ' + band.share + '%', color: '#3b82f6' }
+  ])
+}
+function hoverSeries(event: PointerEvent, series: typeof multiSeries.value[number]) {
+  showTip(event, series.title, [{ label: trendScope.value, value: orderCount(series.orders), color: series.color }], { series: series.id })
+}
+function hoverTrend(event: PointerEvent, chart: 'trend' | 'multi') {
+  const p = svgPosition(event)
+  if (!p || !trend.value.length) return clearHover()
+  const fraction = Math.max(0, Math.min(1, (p.x - CH.l) / innerW))
+  const index = Math.round(fraction * (trend.value.length - 1))
+  const day = trend.value[index]
+  const total = { label: t('订单量'), value: orderCount(day.orders), color: '#3b82f6' }
+  if (chart === 'trend') {
+    const rows = [total]
+    if (day.sales !== null) rows.push({ label: t('销售额'), value: formatMoney(day.sales) + ' ' + currency.value, color: '#10b981' })
+    if (metric.value === 'sales') rows.reverse()
+    showTip(event, day.date, rows, { chart, point: { ...trendPoints.value[index], color: metricColor.value } })
+    return
+  }
+  // 优先命中实际曲线，其次选最近的数据点。只展示前五和选中的序列，避免几十家店铺撑满屏幕。
+  const series = multiSeries.value
+  if (!series.length) return clearHover()
+  const hit = (event.target as Element).closest('[data-series]')?.getAttribute('data-series')
+  const distance = (s: typeof series[number]) => Math.abs(s.points[index].y - p.y)
+  const selected = series.find(s => s.id === hit) ?? series.reduce((a, b) => distance(a) <= distance(b) ? a : b)
+  const top = [...series].sort((a, b) => b.values[index] - a.values[index]).slice(0, 5)
+  if (!top.includes(selected)) top.push(selected)
+  const rows = top.map(s => ({ label: s.label, value: orderCount(s.values[index]), color: s.color, active: s === selected }))
+  showTip(event, day.date + ' · ' + t('合计') + ' ' + total.value, rows, {
+    chart, series: selected.id, point: { ...selected.points[index], color: selected.color }
+  })
+}
+onMounted(() => {
+  window.addEventListener('scroll', clearHover, true)
+  window.addEventListener('resize', clearHover)
+})
+onUnmounted(() => {
+  window.removeEventListener('scroll', clearHover, true)
+  window.removeEventListener('resize', clearHover)
+})
 </script>
 
 <style lang="scss" scoped>
@@ -802,6 +922,45 @@ const topPriceBand = computed(() => priceBands.value.slice().sort((a, b) => b.co
   overflow: visible;
 }
 
+.chart-svg { cursor: crosshair; }
+.chart-cursor {
+  pointer-events: none;
+  line { stroke: #94a3b8; stroke-dasharray: 5 4; stroke-width: 1.5; }
+  circle { stroke: #fff; stroke-width: 2; }
+}
+
+.chart-tooltip {
+  position: fixed;
+  z-index: 4000;
+  pointer-events: none;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 16px));
+  box-sizing: border-box;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.96);
+  color: #fff;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+
+  strong { display: block; font-size: 13px; margin-bottom: 5px; }
+  .tip-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 2px 0;
+    color: #cbd5e1;
+    i { width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; }
+    b { margin-left: auto; padding-left: 8px; color: #fff; white-space: nowrap; }
+    &.emphasis { color: #fff; font-weight: 700; background: #ffffff18; border-radius: 4px; }
+  }
+}
+.donut-legend li.highlighted, .line-legend li.highlighted { color: #0f172a; font-weight: 700; }
+.price-item:hover .price-bar { background: #2563eb; }
+
 .axis-text {
   font-size: 10px;
   fill: #94a3b8;
@@ -879,6 +1038,28 @@ const topPriceBand = computed(() => priceBands.value.slice().sort((a, b) => b.co
 }
 
 /* ---------- 店铺表现 ---------- */
+
+.group-head { flex-wrap: wrap; }
+
+.departments-only .shop-row {
+  padding: 10px 0;
+
+  .shop-meta { width: 32%; }
+  .shop-sales {
+    display: flex;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: 10px;
+    min-width: 110px;
+  }
+  .order-share { min-width: 42px; }
+}
+
+.order-share {
+  color: #64748b;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
 
 .shop-list {
   max-height: 448px;
