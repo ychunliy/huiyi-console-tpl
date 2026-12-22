@@ -10,6 +10,7 @@
         <div class="toolbar">
           <el-input v-model="keyword" :placeholder='$t("搜索用户名、邮箱或手机号")' clearable @keyup.enter="search" @clear="search" />
           <el-button @click="search">{{ $t("搜索") }}</el-button>
+          <SalesTeams mode="permissions" :departments="departments" @create-account="openSalesAccount" />
           <el-button type="primary" @click="openAccount()">{{ $t("新增账号") }}</el-button>
         </div>
         <el-table v-loading="loading" :data="accounts" stripe>
@@ -25,6 +26,9 @@
           </template></el-table-column>
         </el-table>
         <el-pagination class="pagination" v-model:current-page="page" :page-size="20" :total="total" layout="total, prev, pager, next" @current-change="loadAccounts" />
+      </el-tab-pane>
+      <el-tab-pane :label="$t('飞书全员')" name="company" lazy>
+        <CompanyDirectory v-if="activeTab === 'company'" class="company-panel" allow-create @create-account="openCompanyAccount" />
       </el-tab-pane>
       <el-tab-pane :label='$t("角色权限")' name="roles">
         <div class="toolbar"><span class="hint">{{ $t("勾选角色可访问的模块；未勾选的菜单和接口将禁止访问。") }}</span><el-button type="primary" @click="openRole()">{{ $t("新增角色") }}</el-button></div>
@@ -73,6 +77,8 @@ import { t, locale } from '@/i18n';
 
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
+import CompanyDirectory from '@/components/CompanyDirectory.vue'
+import SalesTeams from '@/components/SalesTeams.vue'
 import request from '@/utils/request'
 import { accessUser } from '@/utils/access'
 
@@ -82,7 +88,7 @@ interface Account { id: number; username: string; real_name?: string; email?: st
 const activeTab = ref('accounts'), loading = ref(false), saving = ref(false), error = ref('')
 const keyword = ref(''), page = ref(1), total = ref(0)
 const accounts = ref<Account[]>([]), roles = ref<Role[]>([]), modules = ref<Module[]>([])
-const departments = ref<{ id: number; name: string }[]>([])
+const departments = ref<{ id: number; name: string; status: number }[]>([])
 const accountVisible = ref(false), roleVisible = ref(false)
 const accountFormRef = ref<FormInstance>(), roleFormRef = ref<FormInstance>()
 const accountForm = reactive({ id: 0, username: '', password: '', real_name: '', email: '', department_id: null as number | null, role: '' })
@@ -137,6 +143,14 @@ function openAccount(row?: Account) {
   Object.assign(accountForm, { id: row?.id || 0, username: row?.username || '', password: '', real_name: row?.real_name || '', email: row?.email || '', department_id: row?.department_id || null, role: row?.role || 'user' })
   accountVisible.value = true
 }
+function openSalesAccount(name: string, departmentId: number | null) {
+  openAccount()
+  Object.assign(accountForm, { real_name: name, department_id: departmentId, role: '' })
+}
+function openCompanyAccount(name: string, department: string | null) {
+  const matches = departments.value.filter(d => d.name === department)
+  openSalesAccount(name, matches.length === 1 && matches[0].status === 1 ? matches[0].id : null)
+}
 async function saveAccount() {
   if (saving.value || !await accountFormRef.value?.validate().catch(() => false)) return
   saving.value = true
@@ -145,7 +159,7 @@ async function saveAccount() {
     const payload = { ...fields, ...(password ? { password } : {}) }
     if (id) await request.put(`/api/access/users/${id}`, payload)
     else await request.post('/api/access/users', payload)
-    accountForm.password = ''; accountVisible.value = false; ElMessage.success(t("账号已保存")); await load()
+    accountForm.password = ''; accountVisible.value = false; activeTab.value = 'accounts'; ElMessage.success(t("账号已保存")); await load()
   } catch (e) { ElMessage.error(t(message(e))) }
   finally { saving.value = false }
 }
@@ -185,6 +199,7 @@ onMounted(load)
 .page-heading { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-bottom: 20px; }
 h2 { margin: 0 0 8px; color: #0f172a; font-size: 23px; }
 p, .hint { margin: 0; color: #64748b; font-size: 13px; }
+.company-panel { height: 65vh; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 16px 0 20px; }
 .permissions-page :deep(.el-table .el-button) { height: auto; white-space: normal; text-align: left; line-height: 1.5; margin: 2px 8px 2px 0; }
 .permissions-page :deep(.el-tag) { height: auto; white-space: normal; line-height: 1.5; padding: 2px 8px; }

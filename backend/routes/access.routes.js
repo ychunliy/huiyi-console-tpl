@@ -3,8 +3,43 @@ const db = require('../config/db');
 const { verifyToken, requireRole } = require('../middleware/auth');
 const { MODULES, ensureAccess, getModules } = require('../services/access.service');
 const users = require('../controllers/users.controller');
+const { salesTeams, readSnapshot } = require('../services/sales-teams.service');
+const { syncDirectory, DirectoryError } = require('../services/feishu-directory.service');
 const router = express.Router();
 router.use(verifyToken, requireRole('super_admin'));
+
+async function getDirectory(_req, res, next) {
+  try {
+    const { groups, syncedAt } = salesTeams(await readSnapshot(db));
+    const company = await readSnapshot(db, 'company');
+    const people = company?.members.people || [];
+    const members = [...people, ...groups.flatMap(group => group.members)];
+    const names = new Set(), duplicates = new Set();
+    for (const person of people) {
+      if (names.has(person.name)) duplicates.add(person.name);
+      names.add(person.name);
+    }
+    const [existing] = await db.query('SELECT DISTINCT real_name FROM users WHERE real_name IN (?)', [members.map(m => m.name)]);
+    const accounts = new Set(existing.map(row => row.real_name));
+    for (const member of members) {
+      member.sameNameAccount = accounts.has(member.name);
+      if (duplicates.has(member.name)) member.ambiguous = true;
+    }
+    res.set('Cache-Control', 'no-store').json({ code: 200, data: {
+      groups, syncedAt, company: company ? { ...company.members, syncedAt: company.syncedAt } : null
+    } });
+  } catch (error) { next(error); }
+}
+router.get('/directory', getDirectory);
+router.post('/directory/sync', async (req, res, next) => {
+  try {
+    await syncDirectory(db);
+    return getDirectory(req, res, next);
+  } catch (error) {
+    if (error instanceof DirectoryError) return res.status(422).json({ code: 422, message: error.message });
+    next(error);
+  }
+});
 
 router.get('/modules', (_req, res) => res.json({ code: 200, data: MODULES }));
 router.get('/roles', async (_req, res, next) => {

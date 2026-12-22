@@ -1,5 +1,11 @@
 <template>
-  <div class="org-page">
+  <div class="directory-page">
+    <CompanyDirectory v-if="isSuperAdmin">
+      <template #actions>
+        <SalesTeams mode="departments" :departments="departments" @create-group="openSalesGroup" />
+      </template>
+    </CompanyDirectory>
+  <div v-else class="org-page">
     <!-- 左侧：组织架构 -->
     <aside class="dept-panel" v-loading="deptLoading">
       <div class="panel-head">
@@ -144,6 +150,7 @@
         </div>
       </div>
     </section>
+  </div>
 
     <!-- 部门弹窗 -->
     <el-dialog
@@ -277,6 +284,8 @@ import { t } from '@/i18n';
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Edit, Delete, Search } from '@element-plus/icons-vue'
+import CompanyDirectory from '@/components/CompanyDirectory.vue'
+import SalesTeams from '@/components/SalesTeams.vue'
 import request from '@/utils/request'
 import {
   getDepartments,
@@ -456,6 +465,12 @@ const openDeptCreate = () => {
     status: 1
   }
   deptDialogVisible.value = true
+}
+
+function openSalesGroup(name: string) {
+  openDeptCreate()
+  deptForm.value.name = name
+  deptForm.value.parent_id = null
 }
 
 const openDeptEdit = (row: Department) => {
@@ -796,6 +811,7 @@ onMounted(async () => {
 </script>
 
 <style lang="scss" scoped>
+.directory-page { height: 100%; display: flex; flex-direction: column; min-height: 0; gap: 12px; }
 .org-page {
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr);

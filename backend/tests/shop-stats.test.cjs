@@ -5,7 +5,7 @@ const today = '2026-12-18';
 const options = query => parseOptions({ rangeDays: '7', ...query }, today);
 const c = (fields = {}) => ({ stat_date: today, platform: 'shopify', shop_name: 'Test',
   status_code: 'paid', currency: 'USD', paid_amount: '10.10', is_counted: 1, refund_amount: 0, ...fields });
-const b = (fields = {}) => ({ stat_date: today, department: 'Test', status: '已核准',
+const b = (fields = {}) => ({ stat_date: today, department: 'Test', sales_person: '陈琳', status: '已核准',
   currency: null, total_amount: 100, refund_amount: 0, ...fields });
 const sum = values => values.reduce((a, v) => a + v, 0);
 
@@ -35,7 +35,8 @@ test('订单全量计数，金额按有效状态及币种隔离，业绩选项�
   assert.equal(report.totals.aov, 120.2 / 3);
   assert.equal(report.totals.refundRate, 1 / 9 * 100);
   assert.equal(report.coverage.unknownCurrencyOrders, 1);
-  assert.equal(report.shopStats.length, 2);
+  assert.equal(report.shopStats.length, 6);
+  assert.equal(report.shopStats.filter(g => g.orders).length, 2);
   assert.equal(report.statuses.find(s => s.key === 'shipped').count, 2);
   assert.equal(report.statuses.find(s => s.key === 'cancelled').count, 2);
   assert.equal(sum(report.statuses.map(s => s.count)), report.totals.orders);
@@ -61,7 +62,8 @@ test('B端无币种或无退款记录不冒充零元，同名店铺按平台独�
   assert.equal(report.selectedCurrency, null);
   assert.ok(report.trend.every(day => day.sales === null));
   const combined = buildReport(rows, bRows, [], options());
-  assert.equal(combined.shopStats.length, 3);
+  assert.equal(combined.shopStats.length, 7);
+  assert.equal(combined.shopStats.filter(g => g.orders).length, 3);
   assert.deepEqual(combined.topRegions, [{ name: '广东', count: 2 }, { name: '美国', count: 1 }]);
   assert.equal(buildReport(rows, bRows, [], options({ platform: 'shopify' })).totals.orders, 1);
 });

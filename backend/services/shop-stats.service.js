@@ -1,6 +1,8 @@
 // Read-only reports use order headers. Joining item rows would count orders twice.
 const { decimalSum } = require('./b2b-excel.service');
 
+const { salesTeams, readSnapshot } = require('./sales-teams.service');
+
 const STATUS_KEYS = ['pending', 'paid', 'shipped', 'completed', 'cancelled', 'other'];
 const SALE_STATUSES = new Set(['paid', 'shipped', 'completed']);
 const PRICE_LIMITS = [50, 100, 200, 300, 500, 1000, 2000, Infinity];
@@ -70,10 +72,10 @@ function regionName(province, country) {
   if (name && !['中国', 'China', 'CN', 'CHN'].includes(name)) return name;
   return p.replace(/(?:壮族自治区|回族自治区|维吾尔自治区|特别行政区|自治区|省|市)$/, '') || name || '未知';
 }
-function normalize(row, source) {
+function normalize(row, source, teams) {
   const b = source === 'b';
   const status = b ? bStatus(row.status, row.ship_status) : STATUS_KEYS.includes(row.status_code) ? row.status_code : 'other';
-  const group = text(b ? row.department : row.shop_name) || (b ? '未设置部门' : '未设置店铺');
+  const group = b ? teams.resolve(text(row.sales_person) || text(row.clerk)) : text(row.shop_name) || '未设置店铺';
   const platform = b ? 'b2b' : text(row.platform) || 'other';
   const amount = numeric(b ? row.total_amount : row.paid_amount);
   return {
@@ -98,11 +100,12 @@ function summarize(rows, moneyRows) {
     amountOrders: moneyRows.length, sales, aov: moneyRows.length ? sales / moneyRows.length : null
   };
 }
-function buildReport(cRows, bRows, metadata, options) {
+function buildReport(cRows, bRows, metadata, options, snapshot = null) {
+  const teams = salesTeams(snapshot);
   const { days, today, platform, performanceOnly } = options;
   const allTime = days === 'all';
   // 在划分本期和上期前统一筛选，取消、状态不明的订单只在“全部”中显示。
-  const rows = [...cRows.map(row => normalize(row, 'c')), ...bRows.map(row => normalize(row, 'b'))].filter(row => {
+  const rows = [...cRows.map(row => normalize(row, 'c')), ...bRows.map(row => normalize(row, 'b', teams))].filter(row => {
     if (platform !== 'all' && row.platform !== platform) return false;
     if (options.shipping === 'shipped') return row.status === 'shipped' || row.status === 'completed';
     if (options.shipping === 'unshipped') return row.status === 'paid' || row.status === 'pending';
@@ -153,12 +156,19 @@ function buildReport(cRows, bRows, metadata, options) {
   }
   const trendGroups = new Map(dates.map(date => [date, []]));
   const groups = new Map(), regions = new Map();
+  if (currentRows.some(row => row.source === 'b')) {
+    for (const team of teams.groups) {
+      const id = JSON.stringify(['b', 'b2b', team.name]);
+      groups.set(id, { id, shopName: team.name, platform: 'b2b', pending: team.pending, rows: [] });
+    }
+  }
   const statuses = STATUS_KEYS.map(key => ({ key, count: 0 }));
   const statusMap = new Map(statuses.map(item => [item.key, item]));
   for (const row of currentRows) {
     if (row.date) trendGroups.get(bucket(row.date)).push(row);
     statusMap.get(row.status).count++;
     regions.set(row.region, (regions.get(row.region) || 0) + 1);
+    if (!row.group) continue; // 待归组只计入汇总、整体趋势，不参与销售组排名。
     if (!groups.has(row.groupId)) groups.set(row.groupId, { id: row.groupId, shopName: row.group, platform: row.platform, rows: [] });
     groups.get(row.groupId).rows.push(row);
   }
@@ -178,7 +188,7 @@ function buildReport(cRows, bRows, metadata, options) {
       countsByDate.set(key, (countsByDate.get(key) || 0) + 1);
     }
     return {
-      id: group.id, shopName: group.shopName, platform: group.platform, orders: group.rows.length,
+      id: group.id, shopName: group.shopName, platform: group.platform, pending: !!group.pending, orders: group.rows.length,
       sales, amountOrders: amountRows.length, avgValue: amountRows.length ? sales / amountRows.length : null,
       salesDelta: sales === null ? null : delta(sales, totalAmount(prior)),
       trendValues: dates.map(date => countsByDate.get(date) || 0)
@@ -204,6 +214,7 @@ function buildReport(cRows, bRows, metadata, options) {
     coverage: {
       cOrders: currentRows.filter(row => row.source === 'c').length,
       bOrders: currentRows.filter(row => row.source === 'b').length,
+      unassignedBOrders: currentRows.filter(row => row.source === 'b' && !row.group).length,
       undatedOrders: currentRows.filter(row => !row.date).length,
       unknownCurrencyOrders: currentRows.filter(row => !row.currency).length,
       missingRefundOrders: totals.orders - totals.refundKnown
@@ -215,7 +226,7 @@ async function readShopStats(db, options, sources) {
   const allTime = options.days === 'all';
   const bounds = allTime ? [] : [shiftDate(options.today, 1 - options.days * 2), shiftDate(options.today, 1)];
   const connection = await db.getConnection();
-  let cRows = [], bRows = [], cMeta = [], bMeta = [];
+  let cRows = [], bRows = [], cMeta = [], bMeta = [], snapshot = null;
   try {
     await connection.query('START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY');
     if (sources.includes('orders')) {
@@ -227,9 +238,10 @@ async function readShopStats(db, options, sources) {
     }
     if (sources.includes('b2b_orders')) {
       [bRows] = await connection.query(`SELECT DATE_FORMAT(biz_date, '%Y-%m-%d') stat_date,
-        department, currency, total_amount, refund_amount, status, ship_status, province, country
+        sales_person, clerk, currency, total_amount, refund_amount, status, ship_status, province, country
         FROM b2b_orders ${allTime ? '' : 'WHERE biz_date >= ? AND biz_date < ?'}`, bounds);
       [bMeta] = await connection.query(`SELECT DISTINCT 'b2b' platform, currency FROM b2b_orders`);
+      if (bRows.length && ['all', 'b2b'].includes(options.platform)) snapshot = await readSnapshot(connection);
     }
     await connection.commit();
   } catch (error) {
@@ -238,7 +250,7 @@ async function readShopStats(db, options, sources) {
   } finally {
     connection.release();
   }
-  return buildReport(cRows, bRows, [...cMeta, ...bMeta], options);
+  return buildReport(cRows, bRows, [...cMeta, ...bMeta], options, snapshot);
 }
 
 module.exports = { readShopStats, parseOptions, buildReport, shiftDate, bStatus, regionName };

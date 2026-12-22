@@ -38,18 +38,19 @@
           <span v-if="report.period.start">{{ report.period.start }} 至 {{ report.period.end }}</span>
           <span v-if="report.coverage.undatedOrders" class="notice">{{ report.coverage.undatedOrders }} 单无日期，不计入趋势</span>
           <span>C端 {{ report.coverage.cOrders }} 单 · B端 {{ report.coverage.bOrders }} 单</span>
+          <span v-if="report.coverage.unassignedBOrders" class="notice">B端待归组 {{ report.coverage.unassignedBOrders }} 单，已计入总数</span>
           <span v-if="hasSales">{{ currency }} 金额统计 {{ report.totals.amountOrders }} 单</span>
           <span v-if="report.coverage.unknownCurrencyOrders" class="notice">{{ report.coverage.unknownCurrencyOrders }} 单未标币种，不计金额</span>
           <el-popover trigger="click" placement="bottom" :width="310">
             <template #reference><el-button link type="primary">{{ $t('统计口径') }}</el-button></template>
             <div class="report-rules">
-              <p>C端按下单日期和店铺，B端按业务日期和部门统计，已核准视为已发货。<template v-if="report.period.previousStart">上期：{{ report.period.previousStart }} 至 {{ report.period.previousEnd }}。</template></p>
+              <p>C端按下单日期和店铺，B端按业务日期和销售组统计，已核准视为已发货。按当前名单匹配 U9 销售业务员，缺失时取业务员。未匹配或重名的订单计入汇总和整体趋势，不参与组排名。占比按筛选后全部订单计算。<template v-if="report.period.previousStart">上期：{{ report.period.previousStart }} 至 {{ report.period.previousEnd }}。</template></p>
               <p>已发货包含已发货、已完成和B端已核准订单；未发货包含待付款、待发货订单。已取消和其他状态仅在“全部”中显示。</p>
               <p>币种只影响金额类指标，不换汇。自动选择本期可统计订单最多的币种。销售额统计待发货、已发货、已完成订单，C端取实付，B端取订单总额，客单价按计入金额的单数计算。</p>
               <p>退款率为有退款金额的订单数 ÷ 全部订单数，B端按退货金额判断。{{ report.coverage.missingRefundOrders }} 单缺少退款金额；全部缺失时显示 —。</p>
             </div>
           </el-popover>
-          <el-checkbox v-model="performanceOnly" :disabled="platformFilter === 'b2b'" @change="load">C端金额仅计业绩单</el-checkbox>
+          <el-checkbox v-if="platformFilter !== 'b2b'" v-model="performanceOnly" @change="load">C端金额仅计业绩单</el-checkbox>
         </div>
         <el-empty v-if="!totalOrders" :description="$t('当前筛选条件下暂无订单')" />
         <template v-else>
@@ -87,14 +88,14 @@
                   <button type="button" class="metric-sales" :class="{ active: bySales }" :aria-pressed="bySales" @click="rankingMetric = 'sales'">{{ $t('销售额') }}</button>
                 </div>
               </header>
-              <div class="shop-list" :class="{ 'departments-only': departmentsOnly && !bySales }">
+              <div class="shop-list" :class="{ 'teams-only': teamsOnly && !bySales }">
                 <div v-for="(s, i) in shopStats" :key="s.id" class="shop-row">
-                  <span class="rank" :class="{ 'is-top': i < 3 && (!bySales || s.sales !== null) }">{{ bySales && s.sales === null ? '—' : i + 1 }}</span>
+                  <span class="rank" :class="{ 'is-top': i < 3 && !s.pending && (!bySales || s.sales !== null) }">{{ s.pending || (bySales && s.sales === null) ? '—' : i + 1 }}</span>
                   <div class="shop-meta">
                     <div class="shop-name" :title="s.shopName">{{ s.shopName }}</div>
-                    <div v-if="!departmentsOnly || bySales" class="shop-sub">
-                      <span v-if="!departmentsOnly" class="platform-chip" :style="{ color: s.color, background: s.colorSoft }">{{ s.platformLabel }}</span>
-                      <span v-if="bySales">{{ s.orders.toLocaleString(locale) }} {{ $t('单') }}</span>
+                    <div v-if="!teamsOnly || bySales" class="shop-sub">
+                      <span v-if="!teamsOnly" class="platform-chip" :style="{ color: s.color, background: s.colorSoft }">{{ s.platformLabel }}</span>
+                      <span v-if="bySales && !s.pending">{{ s.orders.toLocaleString(locale) }} {{ $t('单') }}</span>
                       <span v-if="bySales && s.sales !== null" class="sep">·</span>
                       <span v-if="bySales && s.sales !== null">{{ $t('客单') }} {{ formatMoney(s.avgValue) }}</span>
                     </div>
@@ -104,7 +105,8 @@
                       <div class="bar-fill" :style="{ width: s.barWidth + '%', background: s.color }"></div>
                     </div>
                   </div>
-                  <div class="shop-sales">
+                  <div v-if="s.pending" class="shop-sales order-share">{{ $t('待同步') }}</div>
+                  <div v-else class="shop-sales">
                     <div class="value">{{ bySales ? formatMoney(s.sales) : s.orders.toLocaleString(locale) + ' ' + $t('单') }}</div>
                     <div v-if="!bySales" class="order-share">{{ (s.orders / totalOrders * 100).toFixed(1) }}%</div>
                     <div v-else-if="s.salesDelta !== null" class="delta" :class="s.salesDelta >= 0 ? 'up' : 'down'">
@@ -399,26 +401,26 @@ const statusSegments = computed(() => {
   })
 })
 const palette = ['#3b82f6', '#0d9488', '#8b5cf6', '#ea580c', '#db2777', '#0891b2', '#65a30d', '#b45309', '#4f46e5', '#dc2626', '#475569', '#a21caf', '#0284c7', '#16a34a', '#ca8a04']
-// 后端按来源、平台和名称分组，部门与同名店铺各自保留。
+// 后端按来源、平台和名称分组，销售组与同名店铺各自保留。
 const groups = computed(() => report.value?.shopStats ?? [])
-const departmentCount = computed(() => groups.value.filter(group => group.platform === 'b2b').length)
-const storeCount = computed(() => groups.value.length - departmentCount.value)
-const departmentsOnly = computed(() => departmentCount.value > 0 && !storeCount.value)
-const performanceTitle = computed(() => departmentsOnly.value ? '部门表现' : departmentCount.value ? '店铺与部门表现' : '店铺表现')
-const groupTrendTitle = computed(() => departmentsOnly.value ? '各部门订单趋势' : departmentCount.value ? '店铺与部门订单趋势' : '各店铺订单趋势')
+const teamCount = computed(() => groups.value.filter(group => group.platform === 'b2b').length)
+const storeCount = computed(() => groups.value.length - teamCount.value)
+const teamsOnly = computed(() => teamCount.value > 0 && !storeCount.value)
+const performanceTitle = computed(() => teamsOnly.value ? '销售组表现' : teamCount.value ? '店铺与销售组表现' : '店铺表现')
+const groupTrendTitle = computed(() => teamsOnly.value ? '各销售组订单趋势' : teamCount.value ? '店铺与销售组订单趋势' : '各店铺订单趋势')
 const groupSummary = computed(() => [
   storeCount.value && storeCount.value + ' ' + t('家店铺'),
-  departmentCount.value && departmentCount.value + ' ' + t('个部门')
+  teamCount.value && teamCount.value + ' ' + t('个销售组')
 ].filter(Boolean).join(' · '))
-// 混合展示时默认按订单量比较，避免缺少币种的部门在销售额榜单上没有排名。
-const bySales = computed(() => hasSales.value && (rankingMetric.value ?? (departmentCount.value ? 'orders' : 'sales')) === 'sales')
+// 混合展示时默认按订单量比较，避免缺少币种的销售组在销售额榜单上没有排名。
+const bySales = computed(() => hasSales.value && (rankingMetric.value ?? (teamCount.value ? 'orders' : 'sales')) === 'sales')
 const shopStats = computed(() => {
   const shops = bySales.value ? groups.value : [...groups.value].sort((a, b) => b.orders - a.orders || a.id.localeCompare(b.id))
   const ids = shops.map(shop => shop.id).sort()
   const colors = new Map(ids.map((id, i) => [id, palette[i % palette.length]]))
   const weight = (s: typeof shops[number]) => bySales.value ? s.sales ?? 0 : s.orders
   const max = Math.max(...shops.map(weight), 1)
-  return shops.map(shop => {
+  return [...shops].sort((a, b) => Number(a.pending) - Number(b.pending)).map(shop => {
     const color = colors.get(shop.id)!
     return { ...shop, platformLabel: platformName(shop.platform), color, colorSoft: `${color}15`, barWidth: weight(shop) / max * 100 }
   })
@@ -499,10 +501,10 @@ const trendXLabels = computed(() => {
 })
 const multiMax = computed(() => axisMax(shopStats.value.map(shop => Math.max(...shop.trendValues))))
 const multiYLabels = computed(() => yLabels(multiMax.value))
-const multiSeries = computed(() => shopStats.value.map(shop => {
+const multiSeries = computed(() => shopStats.value.filter(shop => !shop.pending).map(shop => {
   const points = toPoints(shop.trendValues, multiMax.value)
   const platform = shop.platform === 'shopify' ? t('独立站') : shop.platformLabel
-  const label = departmentsOnly.value || shop.shopName.includes(platform) ? shop.shopName : `${shop.shopName}（${platform}）`
+  const label = teamsOnly.value || shop.shopName.includes(platform) ? shop.shopName : `${shop.shopName}（${platform}）`
   return {
     id: shop.id, color: shop.color, label, title: `${shop.platformLabel} · ${shop.shopName}`,
     points, orders: shop.orders, values: shop.trendValues,
@@ -598,6 +600,8 @@ function hoverTrend(event: PointerEvent, chart: 'trend' | 'multi') {
   const top = [...series].sort((a, b) => b.values[index] - a.values[index]).slice(0, 5)
   if (!top.includes(selected)) top.push(selected)
   const rows = top.map(s => ({ label: s.label, value: orderCount(s.values[index]), color: s.color, active: s === selected }))
+  const unassigned = day.orders - series.reduce((sum, item) => sum + item.values[index], 0)
+  if (unassigned > 0) rows.push({ label: t('B端待归组'), value: orderCount(unassigned), color: '#d97706', active: false })
   showTip(event, day.date + ' · ' + t('合计') + ' ' + total.value, rows, {
     chart, series: selected.id, point: { ...selected.points[index], color: selected.color }
   })
@@ -1041,7 +1045,7 @@ onUnmounted(() => {
 
 .group-head { flex-wrap: wrap; }
 
-.departments-only .shop-row {
+.teams-only .shop-row {
   padding: 10px 0;
 
   .shop-meta { width: 32%; }

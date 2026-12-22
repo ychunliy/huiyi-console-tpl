@@ -25,7 +25,7 @@ export interface ShopStatsData {
   deltas: Record<'orders' | 'sales' | 'aov' | 'refundRate', number | null>
   statuses: Array<{ key: string; count: number }>
   shopStats: Array<{
-    id: string; shopName: string; platform: string; orders: number
+    id: string; shopName: string; platform: string; orders: number; pending: boolean
     sales: number | null; amountOrders: number; avgValue: number | null
     salesDelta: number | null; trendValues: number[]
   }>
@@ -33,7 +33,7 @@ export interface ShopStatsData {
   topRegions: Array<{ name: string; count: number }>
   priceBands: Array<{ label: string; count: number }>
   coverage: {
-    cOrders: number; bOrders: number; unknownCurrencyOrders: number
+    cOrders: number; bOrders: number; unassignedBOrders: number; unknownCurrencyOrders: number
     missingRefundOrders: number; undatedOrders: number
   }
 }
