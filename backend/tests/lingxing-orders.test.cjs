@@ -1,0 +1,202 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { download, window90, replaceSnapshot } = require('../services/lingxing-orders.service');
+
+function reading(platform, body) {
+  const today = window90().end;
+  if (platform === 'amazon') {
+    if (body.end_date <= today) return { data: [], total: 0 };
+    return { total: 2, data: [{ amazon_order_id: `A${body.offset}`, seller_name: 'AMZ', sid: 21, order_status: 'Shipped',
+      purchase_date_local: `${today} 02:00:00`, order_total_amount: '2.40', order_total_currency_code: 'USD',
+      item_list: [{ quantity_ordered: 2 }] }] };
+  }
+  if (body.endDate < today) return { data: { list: [], total: 0 } };
+  return { data: { total: 1, current: 1, list: [{ order: { platformCode: '10002', platformOrderName: 'GR1',
+    platformOrderNo: '999', storeName: 'Grxplore', purchaseTime: `${today} 00:00:00 -4:00`, paymentStatusName: 'Paid',
+    deliveryStatusName: 'Fulfilled' }, transaction: { realPayAmount: { value: '7.20', currency: 'EUR' } },
+    itemList: [{ quantity: 1 }, { quantity: 2 }] }] } };
+}
+
+test('北京跨年、闰年按含当天90个自然日计算', () => {
+  assert.deepEqual(window90(Date.parse('2025-12-31T16:00:00Z')), { start: '2025-10-04', end: '2026-01-01', until: '2026-01-02' });
+  assert.equal(window90(Date.parse('2024-03-01T00:00:00Z')).start, '2023-12-03');
+});
+
+test('亚马逊偏移、Shopify闭区间、金额不按件重复累加', async () => {
+  const calls = [];
+  const batch = await download((platform, body) => { calls.push(body); return reading(platform, body); });
+  assert.equal(calls.length, 27);
+  assert.equal(calls[0].start_date, batch.range.start);
+  assert.equal(calls[13].offset, 1);
+  assert.equal(calls.at(-1).endDate, `${batch.range.end} 23:59:59`);
+  assert.equal(batch.rows.length, 3);
+  const order = batch.rows[2];
+  assert.equal(order.order_no, 'GR1');
+  assert.equal(order.online_order_no, '999');
+  assert.equal(order.item_count, 3);
+  assert.equal(order.status_code, 'shipped');
+  assert.equal(order.paid_amount, '7.20');
+});
+
+test('重复、空平台、缺页、其他平台均拒绝入库', async () => {
+  await assert.rejects(download((p,b) => reading(p,{...b,offset:0})), /重复/);
+  await assert.rejects(download(() => ({ data: [], total: 0 })), /全部为空/);
+  await assert.rejects(download(() => ({ data: [], total: 1 })), /分页/);
+  await assert.rejects(download((p,b) => {
+    const res = reading(p,b);
+    if (res.data.list?.length) res.data.list[0].order.platformCode = '10005';
+    return res;
+  }), /非目标平台/);
+});
+
+test('缺单不删，写入失败回滚并释放锁', async () => {
+  for (const missing of [true,false]) {
+    const calls = [];
+    const db = { beginTransaction: async () => {}, rollback: async () => calls.push('rollback'),
+      async query(sql) {
+        calls.push(sql);
+        if (sql.includes('information_schema')) return [[{ ENGINE: 'InnoDB' }]];
+        if (sql.includes('GET_LOCK')) return [[{ acquired: 1 }]];
+        if (sql.includes('FOR UPDATE')) return [missing ? [{ platform:'shopify', order_no:'GR0', shop_name:'Grxplore', order_time:window90().end }] : []];
+        if (sql.startsWith('DELETE')) return [{ affectedRows: 0 }];
+        if (sql.startsWith('INSERT')) throw new Error('模拟写入失败');
+      } };
+    await assert.rejects(replaceSnapshot(db, await download(reading), true), missing ? /未在新批次/ : /模拟写入失败/);
+    assert.equal(calls.some(x => x.startsWith('DELETE')), !missing);
+    assert.equal(calls.at(-2),'rollback');
+    assert.match(calls.at(-1),/RELEASE_LOCK/);
+  }
+});
+
+test('临时表验证实际替换、重复运行和事务回滚（不触碰真实订单）', { skip: process.env.LX_TEMP_TEST !== '1' }, async () => {
+  require('../config/load-env');
+  const env = process.env;
+  assert.equal(env.DB_HOST, '127.0.0.1');
+  const db = await require('mysql2/promise').createConnection({ host:env.DB_HOST, port:env.DB_PORT, user:env.DB_USER,
+    password:env.DB_PASSWORD,database:env.DB_NAME,dateStrings:true });
+  try {
+    await db.query('CREATE TEMPORARY TABLE lx_temp_orders LIKE orders');
+    const isolated = { query: (sql,args) => db.query(sql.replace(/(FROM|INTO) orders\b/g,'$1 lx_temp_orders'), args),
+      beginTransaction: () => db.beginTransaction(), commit: () => db.commit(), rollback: () => db.rollback() };
+    await db.query(`INSERT INTO lx_temp_orders (platform,shop_name,order_no,order_time,raw_data) VALUES
+      ('shopify','Grxplore','old','2010-01-01',JSON_OBJECT('source','lingxing-excel')),
+      ('shopify','Grxplore','csv','2010-01-01',JSON_OBJECT('source','shopify')),
+      ('jd','JD','jd1','2010-01-01',JSON_OBJECT('source','jushuitan'))`);
+    const before = await replaceSnapshot(isolated, await download(reading));
+    assert.equal(before.old,1);
+    await replaceSnapshot(isolated, await download(reading),true);
+    await replaceSnapshot(isolated, await download(reading),true);
+    const fetch = async () => (await db.query('SELECT id,order_no FROM lx_temp_orders ORDER BY order_no'))[0];
+    const saved = await fetch();
+    assert.deepEqual(saved.map(r=>r.order_no),['A0@21','A1@21','csv','GR1','jd1']);
+    const batch = await download(reading);
+    batch.rows.push({...batch.rows[2],order_no:'csv'});
+    await assert.rejects(replaceSnapshot(isolated,batch,true), {code:'ER_DUP_ENTRY'});
+    assert.deepEqual(await fetch(),saved);
+  } finally { await db.end(); }
+});
+
+test('亚马逊正负退款统一为正数且保留原值，异常金额拒绝导入', async () => {
+  const withRefund = value => download((platform, body) => {
+    const result = reading(platform, body);
+    if (platform === 'amazon' && result.data.length) result.data[0].refund_amount = value;
+    return result;
+  });
+  for (const value of ['-1.20', '1.20']) {
+    const { rows } = await withRefund(value);
+    const row = rows.find(order => order.platform === 'amazon');
+    assert.equal(row.refund_amount, '1.20');
+    assert.equal(JSON.parse(row.raw_data).order.refund_amount, value);
+  }
+  await assert.rejects(withRefund('--1.20'), /金额格式异常/);
+});
+
+test('只允许已取消、未发货且无金额的亚马逊订单件数为零', async () => {
+  const zero = (status, amount, shipped = 0) => download((platform, body) => {
+    const result = reading(platform, body);
+    if (platform === 'amazon' && result.data.length) Object.assign(result.data[0], {
+      order_status: status, order_total_amount: amount, item_list: [{ quantity_ordered: 0, quantity_shipped: shipped }]
+    });
+    return result;
+  });
+  const { rows } = await zero('Canceled', '0');
+  const cancelled = rows.find(row => row.platform === 'amazon');
+  assert.equal(cancelled.item_count, 0);
+  assert.equal(cancelled.status_code, 'cancelled');
+  assert.equal(cancelled.paid_amount, null);
+  await assert.rejects(zero('Shipped', '0'), /总数异常/);
+  await assert.rejects(zero('Canceled', '1.20'), /总数异常/);
+  await assert.rejects(zero('Canceled', '0', 1), /总数异常/);
+});
+
+test('亚马逊跨店同号保留原线上单号，内部按店铺区分', async () => {
+  const { rows } = await download((platform, body) => {
+    const result = reading(platform, body);
+    if (platform === 'amazon' && body.offset === 1) Object.assign(result.data[0], {
+      amazon_order_id: 'A0', sid: 22, seller_name: 'AMZ2'
+    });
+    return result;
+  });
+  const amazon = rows.filter(row => row.platform === 'amazon');
+  assert.deepEqual(amazon.map(row => row.order_no), ['A0@21', 'A0@22']);
+  assert.deepEqual(amazon.map(row => row.online_order_no), ['A0', 'A0']);
+});
+
+function shopifyBatch(change) {
+  return download((platform, body) => {
+    const result = reading(platform, body);
+    if (platform === 'shopify' && result.data.list.length) change(result.data.list[0]);
+    return result;
+  });
+}
+
+test('独立站保留负向实付与折扣，不把零件数的已取消订单当作待发货', async () => {
+  const { rows } = await shopifyBatch(row => {
+    Object.assign(row.order, { stdOrderStatusName: '已取消', deliveryStatusName: 'Unfulfilled', orderStatusName: 'paid/unfulfilled' });
+    row.itemList = [{ quantity: 0 }];
+    row.transaction.realPayAmount.value = '-9.10';
+    row.transaction.productDiscount = { currency: 'EUR', value: '-10.00' };
+  });
+  const result = rows.find(row => row.platform === 'shopify');
+  assert.equal(result.status_code, 'cancelled');
+  assert.equal(result.item_count, 0);
+  assert.equal(result.paid_amount, '-9.10');
+  assert.equal(result.discount_amount, '-10.00');
+  assert.equal(result.refund_amount, null);
+  await assert.rejects(shopifyBatch(row => { row.itemList = [{ quantity: 0 }]; }), /总数异常/);
+  await assert.rejects(shopifyBatch(row => { row.transaction.realPayAmount.value = '--1'; }), /金额格式异常/);
+  await assert.rejects(shopifyBatch(row => { row.transaction.realPayAmount.permit = false; }), /无读取权限/);
+});
+
+test('仅首次从独立站 Excel 切换到接口美元口径时允许整组更新，保留原币并阻止混币退款', async () => {
+  const previous = { id: 123, platform: 'shopify', shop_name: 'Grxplore', order_no: 'GR1', currency: 'EUR',
+    total_amount: '9.00', paid_amount: '9.00', refund_amount: '0.00', source: 'lingxing-excel' };
+  const db = { beginTransaction: async () => {}, rollback: async () => {}, async query(sql) {
+    if (sql.includes('information_schema')) return [[{ ENGINE: 'InnoDB' }]];
+    if (sql.includes('GET_LOCK')) return [[{ acquired: 1 }]];
+    if (sql.includes('FOR UPDATE')) return [[previous]];
+  }};
+  const fresh = () => shopifyBatch(row => { row.transaction.realPayAmount.currency = 'USD'; });
+  const batch = await fresh();
+  await replaceSnapshot(db, batch);
+  const order = batch.rows.find(row => row.platform === 'shopify');
+  assert.equal(order.currency, 'USD');
+  assert.equal(order.paid_amount, '7.20');
+  assert.deepEqual(JSON.parse(order.raw_data).excelFinancials, { currency: 'EUR', total_amount: '9.00', paid_amount: '9.00' });
+  previous.refund_amount = '1.00';
+  await assert.rejects(replaceSnapshot(db, await fresh()), /币种变动/);
+  previous.refund_amount = '0.00'; previous.source = 'lingxing-api';
+  await assert.rejects(replaceSnapshot(db, await fresh()), /币种变动/);
+  previous.currency = 'USD'; previous.excelFinancials = JSON.parse(order.raw_data).excelFinancials;
+  const repeated = await fresh();
+  await replaceSnapshot(db, repeated);
+  assert.deepEqual(JSON.parse(repeated.rows.find(row => row.platform === 'shopify').raw_data).excelFinancials, previous.excelFinancials);
+});
+
+test('超长买家留言保留原文，列表备注不拆分多字节字符', async () => {
+  const message = '单'.repeat(511) + '📦发货';
+  const { rows } = await shopifyBatch(row => { row.order.buyerMessage = message; });
+  const order = rows.find(row => row.platform === 'shopify');
+  assert.equal(order.remark, '单'.repeat(511) + '📦');
+  assert.equal(JSON.parse(order.raw_data).order.buyerMessage, message);
+});

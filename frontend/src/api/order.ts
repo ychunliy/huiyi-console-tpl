@@ -2,15 +2,20 @@ import request from '../utils/request'
 
 // ===== 类型定义 =====
 
-export type OrderPlatform = 'shopify' | 'jushuitan' | 'tmall' | 'alibaba1688'
 export type OrderStatusCode = 'pending' | 'paid' | 'shipped' | 'completed' | 'cancelled' | 'other'
 
-export const PLATFORM_LABELS: Record<string, string> = {
-  shopify: 'Shopify',
-  jushuitan: '聚水潭',
+const orderPlatforms = {
+  amazon: '亚马逊',
+  shopify: '独立站（Shopify）',
+  douyin: '抖音',
   tmall: '天猫',
-  alibaba1688: '1688'
+  jd: '京东',
+  alibaba1688: '1688',
+  jushuitan: '聚水潭'
 }
+
+export type OrderPlatform = keyof typeof orderPlatforms
+export const PLATFORM_LABELS: Record<string, string> = orderPlatforms
 
 export const STATUS_LABELS: Record<string, string> = {
   pending: '待付款',
@@ -53,7 +58,8 @@ export interface OrderListItem {
 export interface OrderDetail extends OrderListItem {
   raw_data: {
     source: string
-    file: string
+    file?: string
+    excelFinancials?: { currency: string | null; paid_amount: string | null; total_amount: string | null }
     order: Record<string, unknown>
     items: Record<string, unknown>[]
   } | null

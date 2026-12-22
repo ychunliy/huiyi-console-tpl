@@ -7,7 +7,7 @@
         <p>{{ $t("各店铺订单与销售表现概览") }}</p>
       </div>
       <div class="head-right">
-        <el-select v-model="platformFilter" class="platform-select" :aria-label="$t('平台')" @change="load">
+        <el-select v-model="platformFilter" class="platform-select order-platform" :aria-label="$t('平台')" @change="load">
           <el-option :label="$t('全部平台')" value="all" />
           <el-option v-for="key in report?.platforms" :key="key" :label="platformName(key)" :value="key" />
         </el-select>
@@ -552,6 +552,8 @@ const topPriceBand = computed(() => priceBands.value.slice().sort((a, b) => b.co
 
   .platform-select {
     width: 132px;
+
+    &.order-platform { width: 168px; }
 
     :deep(.el-select__wrapper) {
       min-height: 36px;

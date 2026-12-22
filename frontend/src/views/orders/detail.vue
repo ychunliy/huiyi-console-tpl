@@ -53,7 +53,7 @@
               </div>
               <div class="field">
                 <span class="field-label">{{ $t("订单号") }}</span>
-                <span class="field-value">{{ order.order_no || '-' }}</span>
+                <span class="field-value">{{ (order.platform === 'amazon' && order.online_order_no) || order.order_no || '-' }}</span>
               </div>
               <div class="field">
                 <span class="field-label">{{ $t("线上订单号") }}</span>
@@ -143,6 +143,10 @@
                 <span class="field-label">{{ $t("实付金额") }}</span>
                 <span class="field-value amount">{{ formatAmount(order.paid_amount, order.currency) }}</span>
               </div>
+              <div v-if="order.raw_data?.excelFinancials?.currency && order.raw_data.excelFinancials.currency !== order.currency" class="field">
+                <span class="field-label">{{ $t('原 Excel 实付（仅供核对）') }}</span>
+                <span class="field-value">{{ formatAmount(order.raw_data.excelFinancials.paid_amount, order.raw_data.excelFinancials.currency) }}</span>
+              </div>
               <div class="field">
                 <span class="field-label">{{ $t("运费") }}</span>
                 <span class="field-value">{{ formatAmount(order.freight_amount, order.currency) }}</span>
@@ -188,7 +192,7 @@
         <section class="section-card span-2" v-if="order.remark">
           <header class="card-head"><i class="dot"></i>{{ $t("备注") }}</header>
           <div class="card-body">
-            <p class="remark-text">{{ order.remark }}</p>
+            <p class="remark-text">{{ order.raw_data?.order?.buyerMessage || order.remark }}</p>
           </div>
         </section>
 
@@ -245,6 +249,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft } from '@element-plus/icons-vue'
 import { getOrderDetail, PLATFORM_LABELS, STATUS_LABELS, type OrderDetail } from '@/api/order'
+import { formatAmount } from '@/utils/order-amount'
 
 const route = useRoute()
 const router = useRouter()
@@ -287,14 +292,6 @@ const fetchDetail = async () => {
 }
 
 const goBack = () => router.push('/orders')
-
-const currencySymbol = (currency: string | null) =>
-  currency === 'USD' ? '$' : currency === 'EUR' ? '€' : currency === 'GBP' ? '£' : '¥'
-
-const formatAmount = (amount: any, currency: string | null) => {
-  if (amount === null || amount === undefined || amount === '') return '-'
-  return `${currencySymbol(currency)}${Number(amount).toFixed(2)}`
-}
 
 const formatTime = (time: string | null) => {
   if (!time) return '-'

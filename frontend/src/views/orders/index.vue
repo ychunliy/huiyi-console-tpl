@@ -1,6 +1,18 @@
 <template>
   <div class="container">
     <div class="search-area">
+      <el-select
+        v-model="platformFilter"
+        :aria-label="$t('平台')"
+        :placeholder="$t('全部平台')"
+        :clearable="platformFilter !== 'all'"
+        value-on-clear="all"
+        class="platform-select"
+        @change="handleSearch"
+      >
+        <el-option :label="$t('全部平台')" value="all" />
+        <el-option v-for="(label, value) in PLATFORM_LABELS" :key="value" :label="$t(label)" :value="value" />
+      </el-select>
       <el-input
         v-model="searchKeyword"
         :placeholder='$t("订单号 / 客户 / 买家账号 / 物流单号 / 店铺")'
@@ -18,9 +30,6 @@
           </el-button>
         </template>
       </el-input>
-      <el-select v-model="platformFilter" :placeholder='$t("平台")' clearable class="status-select" @change="handleSearch">
-        <el-option v-for="(label, value) in PLATFORM_LABELS" :key="value" :label="$t(label)" :value="value" />
-      </el-select>
       <el-select v-model="statusFilter" :placeholder='$t("订单状态")' clearable class="status-select" @change="handleSearch">
         <el-option v-for="(label, value) in STATUS_LABELS" :key="value" :label="$t(label)" :value="value" />
       </el-select>
@@ -43,14 +52,14 @@
 
     <div class="table-container">
       <el-table :data="tableData" style="width: 100%" v-loading="loading" @row-click="goDetail">
-        <el-table-column :label='$t("平台")' width="130" align="center">
+        <el-table-column :label='$t("平台")' width="160" align="center">
           <template #default="{ row }">
-            <el-tag :type="platformTagType(row.platform)" effect="light">{{ $t(PLATFORM_LABELS[row.platform] || row.platform ) }}</el-tag>
+            <el-tag :type="platformTagTypes[row.platform] || 'info'" effect="light">{{ $t(PLATFORM_LABELS[row.platform] || row.platform ) }}</el-tag>
             <div v-if="row.shop_name" class="shop-name" :title="row.shop_name">{{ row.shop_name }}</div>
           </template>
         </el-table-column>
         <el-table-column prop="order_no" :label='$t("订单号")' min-width="150" show-overflow-tooltip>
-          <template #default="{ row }">{{ row.order_no || '-' }}</template>
+          <template #default="{ row }">{{ (row.platform === 'amazon' && row.online_order_no) || row.order_no || '-' }}</template>
         </el-table-column>
         <el-table-column prop="buyer_name" :label='$t("客户 / 收件人")' min-width="130" show-overflow-tooltip>
           <template #default="{ row }">{{ row.buyer_name || '-' }}</template>
@@ -98,7 +107,7 @@
       </div>
     </div>
 
-    <OrderImportDialog v-model="importVisible" type="cend" @success="handleImportSuccess" />
+    <OrderImportDialog v-model="importVisible" type="cend" @success="handleSearch" />
   </div>
 </template>
 
@@ -106,8 +115,11 @@
 
 
 import { onMounted, ref } from 'vue'
+import { ElMessage, type TagProps } from 'element-plus'
+import { t } from '@/i18n'
 import { useRouter } from 'vue-router'
-import { getOrderList, PLATFORM_LABELS, STATUS_LABELS } from '@/api/order'
+import { getOrderList, PLATFORM_LABELS, STATUS_LABELS, type OrderPlatform } from '@/api/order'
+import { formatAmount } from '@/utils/order-amount'
 import OrderImportDialog from '@/components/OrderImportDialog.vue'
 
 const router = useRouter()
@@ -119,39 +131,41 @@ const total = ref(0)
 const pageSize = ref(10)
 const currentPage = ref(1)
 const searchKeyword = ref('')
-const platformFilter = ref('')
+const platformFilter = ref('all')
 const statusFilter = ref('')
 const countedFilter = ref('')
 const dateRange = ref<[string, string] | ''>('')
 
+let latestRequest = 0
 const fetchList = async () => {
+  const requestId = ++latestRequest
   loading.value = true
   try {
     const { data: res } = await getOrderList({
       page: currentPage.value,
       pageSize: pageSize.value,
       keyword: searchKeyword.value || undefined,
-      platform: platformFilter.value || undefined,
+      platform: platformFilter.value === 'all' ? undefined : platformFilter.value,
       statusCode: statusFilter.value || undefined,
       isCounted: countedFilter.value || undefined,
       startDate: (dateRange.value && dateRange.value[0]) || undefined,
       endDate: (dateRange.value && dateRange.value[1]) || undefined
     })
-    if (res.code === 200) {
-      tableData.value = res.data.list
-      total.value = res.data.total
-    }
+    if (requestId !== latestRequest) return
+    if (res.code !== 200) throw new Error(res.message)
+    tableData.value = res.data.list
+    total.value = res.data.total
+  } catch {
+    if (requestId !== latestRequest) return
+    tableData.value = []
+    total.value = 0
+    ElMessage.error(t('订单加载失败，请重试'))
   } finally {
-    loading.value = false
+    if (requestId === latestRequest) loading.value = false
   }
 }
 
 const handleSearch = () => {
-  currentPage.value = 1
-  fetchList()
-}
-
-const handleImportSuccess = () => {
   currentPage.value = 1
   fetchList()
 }
@@ -165,15 +179,15 @@ const goDetail = (row: any) => {
   router.push(`/orders/${row.id}`)
 }
 
-const platformTagType = (platform: string) => {
-  const map: Record<string, string> = {
-    shopify: 'success',
-    jushuitan: 'warning',
-    tmall: 'danger',
-    alibaba1688: 'primary'
-  }
-  return (map[platform] || 'info') as any
-}
+const platformTagTypes: Record<string, TagProps['type']> = {
+  amazon: 'warning',
+  shopify: 'success',
+  douyin: 'info',
+  tmall: 'danger',
+  jd: 'danger',
+  alibaba1688: 'primary',
+  jushuitan: 'warning'
+} satisfies Record<OrderPlatform, TagProps['type']>
 
 const statusTagType = (code: string) => {
   const map: Record<string, string> = {
@@ -185,14 +199,6 @@ const statusTagType = (code: string) => {
     other: 'info'
   }
   return (map[code] || 'info') as any
-}
-
-const currencySymbol = (currency: string | null) =>
-  currency === 'USD' ? '$' : currency === 'EUR' ? '€' : currency === 'GBP' ? '£' : '¥'
-
-const formatAmount = (amount: any, currency: string | null) => {
-  if (amount === null || amount === undefined || amount === '') return '-'
-  return `${currencySymbol(currency)}${Number(amount).toFixed(2)}`
 }
 
 const formatTime = (time: string | null) => {
@@ -239,6 +245,10 @@ onMounted(fetchList)
   align-items: center;
   margin-bottom: 20px;
   flex-wrap: wrap;
+
+  .platform-select {
+    width: 178px;
+  }
 
   .search-input {
     width: 300px;
