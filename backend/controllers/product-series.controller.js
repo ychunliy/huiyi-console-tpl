@@ -1,16 +1,22 @@
 // 产品系列管理：查询 / 新增 / 删除
 const db = require('../config/db');
 const { notifySkuUpdated } = require('../services/sku-notification.service');
+const { accessFor } = require('../services/product-field-access');
+const deny = res => res.status(403).json({ code: 403, message: '没有系列管理权限' });
 
 // 1. 系列列表（含各系列产品数）
-exports.getSeries = async (_req, res) => {
+exports.getSeries = async (req, res) => {
   try {
+    const access = await accessFor(db, req.user);
+    res.set('Cache-Control', 'private, no-store');
+    if (!access.visible.includes('series')) return res.json({ code: 200, data: [] });
+    const scope = req.user.role === 'super_admin' ? '' : ' AND p.department_id = ?';
     const [rows] = await db.query(`
       SELECT s.id, s.name, s.sort_order,
-             (SELECT COUNT(*) FROM products p WHERE p.series = s.name) AS product_count
+             (SELECT COUNT(*) FROM products p WHERE p.series = s.name${scope}) AS product_count
       FROM product_series s
       ORDER BY s.sort_order ASC, s.id ASC
-    `);
+    `, scope ? [req.user.department_id ?? null] : []);
     res.json({
       code: 200,
       data: rows.map((r) => ({ id: r.id, name: r.name, productCount: Number(r.product_count) }))
@@ -24,6 +30,7 @@ exports.getSeries = async (_req, res) => {
 // 2. 新增系列
 exports.addSeries = async (req, res) => {
   try {
+    if (!(await accessFor(db, req.user)).canManageSeries) return deny(res);
     const name = String(req.body.name || '').trim();
     if (!name) return res.status(400).json({ code: 400, message: '请输入系列名称' });
     if (name.length > 100) return res.status(400).json({ code: 400, message: '系列名称不能超过 100 个字符' });
@@ -50,6 +57,7 @@ exports.addSeries = async (req, res) => {
 // 3. 编辑系列名称（重名校验 + 级联更新 products.series）
 exports.updateSeries = async (req, res) => {
   try {
+    if (!(await accessFor(db, req.user)).canManageSeries) return deny(res);
     const [rows] = await db.query('SELECT id, name FROM product_series WHERE id = ?', [req.params.id]);
     if (!rows.length) return res.status(404).json({ code: 404, message: '系列不存在' });
 
@@ -87,6 +95,7 @@ exports.updateSeries = async (req, res) => {
 // 4. 删除系列（系列下仍有产品时禁止删除，避免产品数据出现孤立系列）
 exports.deleteSeries = async (req, res) => {
   try {
+    if (!(await accessFor(db, req.user)).canManageSeries) return deny(res);
     const [rows] = await db.query('SELECT id, name FROM product_series WHERE id = ?', [req.params.id]);
     if (!rows.length) return res.status(404).json({ code: 404, message: '系列不存在' });
 

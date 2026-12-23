@@ -8,8 +8,8 @@
     <form class="price-panel" @submit.prevent="apply" @keydown.esc="popover?.hide()">
       <div class="price-caption">{{ $t('币种') }}</div>
       <el-radio-group v-model="currency" :aria-label="$t('币种')" @change="clearBounds">
-        <el-radio-button v-for="(symbol, code) in symbols" :key="code" :value="code">
-          {{ symbol }} {{ code }}
+        <el-radio-button v-for="code in currencies" :key="code" :value="code">
+          {{ symbols[code] }} {{ code }}
         </el-radio-button>
       </el-radio-group>
       <div class="price-caption">{{ $t('售价范围') }}</div>
@@ -37,7 +37,8 @@ import { ArrowDown } from '@element-plus/icons-vue'
 import { t } from '@/i18n'
 
 const symbols = { CNY: '￥', USD: '$', EUR: '€' }
-type Currency = keyof typeof symbols
+export type Currency = keyof typeof symbols
+const props = defineProps<{ currencies: Currency[] }>()
 export interface PriceRange { currency: Currency; minPrice: string; maxPrice: string }
 const range = defineModel<PriceRange>()
 const emit = defineEmits<{ change: [] }>()
@@ -60,7 +61,7 @@ const error = computed(() => {
 
 // 未确认的输入不影响翻页或导出；不同币种之间不沿用之前的数值。
 function open() {
-  currency.value = range.value?.currency ?? ''
+  currency.value = range.value?.currency ?? (props.currencies.length === 1 ? props.currencies[0]! : '')
   minPrice.value = range.value?.minPrice ?? ''
   maxPrice.value = range.value?.maxPrice ?? ''
 }
@@ -68,7 +69,7 @@ function clearBounds() {
   minPrice.value = maxPrice.value = ''
 }
 function apply() {
-  if (!currency.value || (!minPrice.value && !maxPrice.value) || error.value) return
+  if (!currency.value || !props.currencies.includes(currency.value) || (!minPrice.value && !maxPrice.value) || error.value) return
   range.value = { currency: currency.value, minPrice: minPrice.value, maxPrice: maxPrice.value }
   popover.value?.hide()
   emit('change')

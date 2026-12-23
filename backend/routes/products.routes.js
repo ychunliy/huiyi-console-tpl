@@ -5,6 +5,8 @@ const router = express.Router();
 const productsController = require('../controllers/products.controller');
 const { verifyToken, requireRole } = require('../middleware/auth');
 
+router.get('/field-access', verifyToken, productsController.getProductAccess);
+
 // 1. 获取单个产品详情
 router.get('/:id', verifyToken, productsController.getProductById);
 

@@ -1,7 +1,7 @@
 <template>
   <div class="permissions-page">
     <div class="page-heading">
-      <div><h2>{{ $t("权限管理") }}</h2><p>{{ $t("管理 ERP 账号，以及每个角色可以访问的模块。") }}</p></div>
+      <div><h2>{{ $t("账号与角色权限") }}</h2><p>{{ $t("管理 ERP 账号，以及每个角色可以访问的模块。") }}</p></div>
       <el-button :loading="loading" @click="load">{{ $t("刷新") }}</el-button>
     </div>
     <el-alert v-if="error" :title="$t(error)" type="error" :closable="false" show-icon />

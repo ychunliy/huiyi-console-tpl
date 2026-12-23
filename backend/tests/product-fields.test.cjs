@@ -95,6 +95,11 @@ test('Excel export respects list filters and department, with the same columns a
   assert.match(whereSql, /p.product_status = \? AND p.series = \? AND p.usd_price BETWEEN \? AND \?/);
   assert.deepEqual(params, [3, '%KC%', '%KC%', '在线产品', '单品系列', 26.99, 26.99]);
   const db = { async query(sql, values) {
+    if (sql.startsWith('CREATE TABLE')) return [[]];
+    if (sql.includes('FROM product_field_account_links')) return [[]];
+    if (sql.includes('SELECT target_type, rules_json')) {
+      return [[{ target_type: 'department', rules_json: JSON.stringify(Object.fromEntries(productColumns(req.query.series).map(c => [c.key, 'download']))) }]];
+    }
     assert.ok(sql.includes(whereSql));
     assert.deepEqual(values, params);
     return [[{ sku: '001', inner_box_net_weight: 0, outer_box_gross_weight: 1.234, sort_order: '01', parent_record: '0002' }]];

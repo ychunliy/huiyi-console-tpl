@@ -78,6 +78,9 @@ test('产品新增、修改、删除成功后各发一次，空修改、校验�
   const events = [];
   let result;
   const db = { async query(sql) {
+    if (sql.startsWith('CREATE TABLE')) return [[]];
+    if (sql.includes('SELECT target_type, rules_json')) return [[]];
+    if (sql.includes('FROM product_field_account_links')) return [[]];
     if (sql.startsWith('SELECT')) return [[{ department_id: sql.includes('users') ? 2 : 1 }]];
     events.push(sql.split(' ')[0]);
     return [result];

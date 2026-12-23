@@ -1,4 +1,5 @@
 const { setTimeout: wait } = require('node:timers/promises');
+const { createHash } = require('node:crypto');
 const { api, appClient } = require('./feishu-client');
 const { targets, mkDepartment, mkTeams } = require('./sales-teams.service');
 
@@ -21,7 +22,8 @@ async function list(call, path, params) {
   }
 }
 
-// 读取根部门及所有子部门。只在本次同步中用 open_id 去重，不将飞书 ID 或联系方式写入 ERP。
+// Only the internal stable reference is retained for confirmed ERP bindings.
+// The raw Feishu ID and contact information are never stored.
 async function fetchDirectory(call) {
   const rows = await list(call, 'departments/0/children', { fetch_child: 'true' });
   if (!rows.length) throw new DirectoryError('未读到部门，请检查飞书通讯录的可访问数据范围。');
@@ -52,7 +54,9 @@ async function fetchDirectory(call) {
       if (status?.is_resigned || status?.is_exited) continue;
       if (!id || typeof user.name !== 'string' || !user.name.trim()) throw new DirectoryError('看不到员工姓名，请开通飞书「获取用户基本信息」并发布。');
       const name = user.name.trim();
-      if (!people.has(id)) people.set(id, { name, departments: [], inactive: false });
+      if (!people.has(id)) people.set(id, {
+        name, departments: [], inactive: false, memberKey: createHash('sha256').update('feishu-product-member:' + id).digest('hex')
+      });
       const person = people.get(id);
       if (person.name !== name) throw new DirectoryError('飞书成员资料发生变化，请重新同步。');
       if (status?.is_frozen || status?.is_activated === false) person.inactive = true;
@@ -84,16 +88,22 @@ function salesMembers({ departments, people }) {
   return members;
 }
 
-let running;
-async function syncDirectory(db, env = process.env, post = fetch, sleep = wait) {
-  if (running) return running;
+const running = new WeakMap();
+async function syncDirectory(db, env = process.env, post = fetch, sleep = wait, { companyOnly = false } = {}) {
+  const current = running.get(db);
+  if (current) {
+    if (companyOnly || !current.companyOnly) return current.promise;
+    await current.promise.catch(() => {});
+    return syncDirectory(db, env, post, sleep, { companyOnly });
+  }
   const { FEISHU_SKU_APP_ID: id, FEISHU_SKU_APP_SECRET: secret } = env;
   if (!id || !secret) throw new DirectoryError('尚未配置飞书应用。');
-  running = saveDirectory(db, appClient(post, id, secret, sleep));
-  try { return await running; } finally { running = null; }
+  const promise = saveDirectory(db, appClient(post, id, secret, sleep), companyOnly);
+  running.set(db, { companyOnly, promise });
+  try { return await promise; } finally { running.delete(db); }
 }
 
-async function saveDirectory(db, call) {
+async function saveDirectory(db, call, companyOnly) {
   const directory = await fetchDirectory(call);
   const members = salesMembers(directory);
   directory.salesUpdated = !!members;
@@ -101,7 +111,7 @@ async function saveDirectory(db, call) {
     scope_key VARCHAR(16) PRIMARY KEY, members_json MEDIUMTEXT NOT NULL, synced_at TIMESTAMP NOT NULL
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   const snapshots = [['company', JSON.stringify(directory)]];
-  if (members) snapshots.push(['sales', JSON.stringify(members)]);
+  if (members && !companyOnly) snapshots.push(['sales', JSON.stringify(members)]);
   // 公司与销售快照用一条语句写入；读报表不必加载全公司人员。
   await db.query(`INSERT INTO feishu_directory (scope_key, members_json, synced_at)
     VALUES ${snapshots.map(() => '(?, ?, CURRENT_TIMESTAMP)').join(', ')}

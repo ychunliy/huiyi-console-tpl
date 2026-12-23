@@ -24,7 +24,11 @@
         </el-sub-menu>
         <!-- <el-menu-item index="/inventory">库存管理</el-menu-item> -->
         <el-menu-item v-if="canManageOrg" index="/departments">{{ $t("部门管理") }}</el-menu-item>
-        <el-menu-item v-if="hasModule('permissions')" index="/permissions">{{ $t("权限管理") }}</el-menu-item>
+        <el-sub-menu v-if="hasModule('permissions')" index="permissions-management">
+          <template #title>{{ $t("权限管理") }}</template>
+          <el-menu-item index="/permissions/roles">{{ $t("账号与角色权限") }}</el-menu-item>
+          <el-menu-item index="/permissions/product-fields">{{ $t("产品字段权限") }}</el-menu-item>
+        </el-sub-menu>
       </el-menu>
     </div>
 
@@ -56,7 +60,9 @@
       </div>
 
       <div class="main-content">
-        <router-view />
+        <router-view v-slot="{ Component, route: page }">
+          <component :is="Component" :key="page.name === 'CreatProduct' || page.name === 'ViewProduct' ? page.fullPath : undefined" />
+        </router-view>
       </div>
     </div>
   </div>
@@ -87,7 +93,9 @@ const parentMenuMap: Record<string, { name: string; path: string }> = {
   '/b2b-orders': { name: '订单管理', path: '/orders' },
   '/materials': { name: '素材管理', path: '/materials' },
   '/h5-login-info': { name: '素材管理', path: '/materials' },
-  '/departments': { name: '部门管理', path: '/departments' }
+  '/departments': { name: '部门管理', path: '/departments' },
+  '/permissions/roles': { name: '权限管理', path: '/permissions' },
+  '/permissions/product-fields': { name: '权限管理', path: '/permissions' }
 }
 
 // 动态路由（如 /orders/:id）无法用路径精确匹配，按正则归属到对应列表页

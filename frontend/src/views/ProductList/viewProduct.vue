@@ -1,5 +1,6 @@
 <template>
   <div class="view-product" v-loading="loading">
+    <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" />
 
     <div v-for="section in sections" :key="section.title" class="form-section">
       <div class="section-title">{{ $t(section.title) }}</div>
@@ -13,7 +14,7 @@
       </div>
     </div>
 
-    <div class="form-section">
+    <div v-if="imageTabList.length" class="form-section">
       <div class="section-title">{{ $t("产品图片") }}</div>
 
       <div class="extra-tabs">
@@ -30,7 +31,7 @@
         </div>
 
         <div v-if="activeImageTab === 'product'" class="extra-tab-content">
-          <ProductImages :images="productData.product_image || productData.image" :alt="$t('产品图片')">
+          <ProductImages :images="productData.product_image" :alt="$t('产品图片')">
             <template #empty><div class="plain-text">{{ $t("暂无产品图片") }}</div></template>
           </ProductImages>
         </div>
@@ -47,44 +48,48 @@
 
 <script setup lang="ts">
 import { productSections, displayValue } from './fields'
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import request from '@/utils/request'
 import ProductImages from './ProductImages.vue'
+import { t } from '@/i18n'
 
 const route = useRoute()
 const loading = ref(false)
+const error = ref('')
 
 const activeImageTab = ref('product')
-const imageTabList = [
-  { label: '产品图片', key: 'product' },
-  { label: '品牌包装图片', key: 'brand' }
-]
+const imageTabList = computed(() => [
+  { label: '产品图片', key: 'product', field: 'product_image' },
+  { label: '品牌包装图片', key: 'brand', field: 'brand_package_image' }
+].filter(tab => visible.value.includes(tab.field)))
 
-const productData = reactive<Record<string, string>>({})
-const sections = computed(() => productSections(productData))
+const productData = ref<Record<string, string>>({})
+const visible = ref<string[]>([])
+const sections = computed(() => productSections(productData.value, visible.value))
 
-const fetchProductDetail = async () => {
-  const id = route.query.id
-  if (!id) return
-
+watch(() => route.query.id, async (id, _previous, onCleanup) => {
+  error.value = ''
+  productData.value = {}
+  visible.value = []
+  if (typeof id !== 'string' || !/^\d+$/.test(id)) { loading.value = false; return }
+  const controller = new AbortController()
+  onCleanup(() => controller.abort())
   loading.value = true
   try {
-    const res = await request.get(`/api/products/${id}`)
-    if (res.data.code === 200 && res.data.data) {
-      const data = res.data.data
-      Object.assign(productData, data)
+    const res = await request.get(`/api/products/${id}`, { signal: controller.signal })
+    if (!controller.signal.aborted && res.data.code === 200 && res.data.data) {
+      productData.value = res.data.data
+      visible.value = res.data.access?.visible ?? []
+      activeImageTab.value = imageTabList.value[0]?.key ?? ''
     }
-  } catch (error) {
-    console.error('获取产品详情失败', error)
+  } catch (err: unknown) {
+    if (!controller.signal.aborted) error.value = (err as { response?: { data?: { message?: string } } })
+      .response?.data?.message || t('获取产品详情失败')
   } finally {
-    loading.value = false
+    if (!controller.signal.aborted) loading.value = false
   }
-}
-
-onMounted(() => {
-  fetchProductDetail()
-})
+}, { immediate: true })
 </script>
 
 <style lang="scss" scoped>

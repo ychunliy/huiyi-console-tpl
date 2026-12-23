@@ -1,4 +1,5 @@
 const { fields, layouts, aliases } = require('../config/product-fields.json');
+const { currencyFields } = require('./product-field-access');
 
 // Unknown/custom series use the union, including the separate whole-carton weight.
 function productColumns(series) {
@@ -53,22 +54,31 @@ const priceColumns = new Map([
 ]);
 
 // Use the same filters and department scope for the table and its Excel export.
-function productFilter({ query, user }) {
+function productFilter({ query, user }, visible = Object.keys(fields)) {
   const conditions = [];
   const params = [];
+  const canSee = key => visible.includes(key);
+  const denied = () => ({ status: 403, error: '没有权限按此产品字段筛选' });
+  if (['keyword', 'productStatus', 'series'].some(key => query[key] !== undefined && typeof query[key] !== 'string')) {
+    return { error: '产品筛选参数无效' };
+  }
   if (user.role !== 'super_admin') {
     conditions.push('p.department_id = (SELECT department_id FROM users WHERE id = ?)');
     params.push(user.id);
   }
   if (query.keyword) {
-    conditions.push('(p.product_name LIKE ? OR p.sku LIKE ?)');
-    params.push(`%${query.keyword}%`, `%${query.keyword}%`);
+    const searchable = ['product_name', 'sku'].filter(canSee);
+    if (!searchable.length) return denied();
+    conditions.push('(' + searchable.map(key => 'p.' + key + ' LIKE ?').join(' OR ') + ')');
+    params.push(...searchable.map(() => `%${query.keyword}%`));
   }
   if (query.productStatus) {
+    if (!canSee('product_status')) return denied();
     conditions.push('p.product_status = ?');
     params.push(query.productStatus);
   }
   if (query.series) {
+    if (!canSee('series')) return denied();
     conditions.push('p.series = ?');
     params.push(query.series);
   }
@@ -77,6 +87,7 @@ function productFilter({ query, user }) {
   if (bounds.length) {
     const column = priceColumns.get(currency);
     if (!column) return { error: '请选择有效的售价币种' };
+    if (!canSee(currencyFields[currency])) return denied();
     if (bounds.some(v => typeof v !== 'string' || !/^[0-9]{1,12}([.][0-9]{1,2})?$/.test(v))) {
       return { error: '售价须为非负数字，最多保留两位小数' };
     }

@@ -2,20 +2,18 @@
   <div class="container">
 
     <div class="search-area">
-      <el-button v-if="canManage" type="primary" @click="handleClick">
+      <el-button v-if="access?.canCreate" type="primary" @click="handleClick">
         <el-icon style="margin-right: 4px;"><Plus /></el-icon>
         {{ $t("添加产品") }}
       </el-button>
-      <el-button @click="handleExport">
+      <el-button v-if="canExport" @click="handleExport">
         <el-icon style="margin-right: 4px;"><Download /></el-icon>
         {{ $t("导出Excel") }}
       </el-button>
-      <el-select v-model="searchType" class="search-type-select">
-        <el-option :label='$t("按产品名称或SKU")' value="all"></el-option>
-      </el-select>
       <el-input
+        v-if="searchLabel"
         v-model="searchKeyword"
-        :placeholder='$t("请输入产品名称或SKU搜索")'
+        :placeholder="searchLabel" :aria-label="searchLabel"
         class="search-input"
         @keyup.enter="handleSearch"
       >
@@ -28,21 +26,22 @@
           </el-button>
         </template>
       </el-input>
-      <el-select v-model="filterSeries" :placeholder='$t("全部系列")' clearable class="series-filter" @change="handleSearch">
+      <el-select v-if="canSee('series')" v-model="filterSeries" :placeholder='$t("全部系列")'" clearable class="series-filter" @change="handleSearch">
         <el-option v-for="s in seriesOptions" :key="s" :label="s" :value="s"></el-option>
       </el-select>
-      <el-select v-model="filterStatus" :placeholder="$t('产品状态')" :aria-label="$t('产品状态')"
+      <el-select v-if="canSee('product_status')" v-model="filterStatus" :placeholder="$t('产品状态')" :aria-label="$t('产品状态')"
         clearable class="status-filter" @change="handleSearch">
         <el-option v-for="status in productStatuses" :key="status" :label="$t(status)" :value="status" />
       </el-select>
-      <PriceFilter v-model="priceFilter" @change="handleSearch" />
-      <el-button v-if="canManage" @click="seriesDialogVisible = true">
+      <PriceFilter v-if="priceCurrencies.length" v-model="priceFilter" :currencies="priceCurrencies" @change="handleSearch" />
+      <el-button v-if="access?.canManageSeries" @click="seriesDialogVisible = true">
         <el-icon style="margin-right: 4px;"><Setting /></el-icon>
         {{ $t("管理系列") }}
       </el-button>
     </div>
 
-    <div class="table-container">
+    <el-empty v-if="access && !access.visible.length" :description="$t('当前账号没有可查看的产品字段')" />
+    <div v-else class="table-container">
       <el-table
         :key="filterSeries" :data="tableData" style="width: 100%" height="calc(100vh - 230px)"
         :tooltip-options="{ popperClass: 'product-cell-tooltip' }"
@@ -57,7 +56,7 @@
           <template #default="{ row }">
             <ProductImages
               v-if="field.type === 'image'" compact :alt="field.label"
-              :images="field.key === 'product_image' ? row.product_image || row.image : row[field.key]"
+              :images="row[field.key]"
             />
             <el-tag v-else-if="field.key === 'series' && row.series" :type="getSeriesTagType(row.series)">{{ row.series }}</el-tag>
             <el-tag v-else-if="field.key === 'product_status' && row.product_status" :type="getStatusType(row.product_status)">
@@ -69,8 +68,8 @@
         <el-table-column fixed="right" :label='$t("操作")' width="150" align="center">
           <template #default="{ row }">
             <span class="op-link" @click="handleView(row.id)">{{ $t("查看") }}</span>
-            <span v-if="canManage" class="op-link" @click="handleEdit(row.id)">{{ $t("编辑") }}</span>
-            <span v-if="canManage" class="op-link op-link--danger" @click="handleDelete(row.id)">{{ $t("删除") }}</span>
+            <span v-if="access?.canEdit" class="op-link" @click="handleEdit(row.id)">{{ $t("编辑") }}</span>
+            <span v-if="access?.canDelete" class="op-link op-link--danger" @click="handleDelete(row.id)">{{ $t("删除") }}</span>
           </template>
         </el-table-column>
       </el-table>
@@ -138,7 +137,8 @@ import { useRouter } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { Plus, Download, Setting } from '@element-plus/icons-vue'
 import ProductImages from './ProductImages.vue'
-import PriceFilter, { type PriceRange } from './PriceFilter.vue'
+import PriceFilter, { type Currency, type PriceRange } from './PriceFilter.vue'
+import { getProductFieldAccess, type ProductFieldAccess } from '@/api/productFieldAccess'
 import request, { downloadFile } from '@/utils/request'
 import {
   getProductSeries,
@@ -155,20 +155,19 @@ const searchKeyword = ref('')
 const filterSeries = ref('')
 const filterStatus = ref('')
 const priceFilter = ref<PriceRange>()
-const searchType = ref('all')
 const total = ref(0)
 const pageSize = ref(10)
 const currentPage = ref(1)
 
-const canManage = ref(false)
-try {
-  const stored = localStorage.getItem('userInfo')
-  if (stored) {
-    const info = JSON.parse(stored)
-    canManage.value = info.role === 'super_admin' || info.role === 'admin'
-  }
-} catch {}
-const columns = computed(() => productColumns(filterSeries.value))
+const access = ref<ProductFieldAccess>()
+const canSee = (key: string) => !!access.value?.visible.includes(key)
+const columns = computed(() => productColumns(filterSeries.value).filter(field => canSee(field.key)))
+const canExport = computed(() => columns.value.some(field => access.value?.download.includes(field.key)))
+const searchLabel = computed(() => canSee('product_name')
+  ? t(canSee('sku') ? '请输入产品名称或SKU搜索' : '请输入产品名称')
+  : canSee('sku') ? t('请输入SKU') : '')
+const priceFields: Record<Currency, string> = { CNY: 'china_retail_price', USD: 'usd_price', EUR: 'eur_price' }
+const priceCurrencies = computed(() => (Object.keys(priceFields) as Currency[]).filter(code => canSee(priceFields[code])))
 
 const seriesOptions = ref<string[]>([])
 const seriesList = ref<ProductSeries[]>([])
@@ -322,10 +321,10 @@ const handleClick = () => {
 
 const productFilters = () => {
   const params = new URLSearchParams()
-  if (searchKeyword.value) params.set('keyword', searchKeyword.value)
-  if (filterSeries.value) params.set('series', filterSeries.value)
-  if (filterStatus.value) params.set('productStatus', filterStatus.value)
-  if (priceFilter.value) {
+  if (searchLabel.value && searchKeyword.value) params.set('keyword', searchKeyword.value)
+  if (canSee('series') && filterSeries.value) params.set('series', filterSeries.value)
+  if (canSee('product_status') && filterStatus.value) params.set('productStatus', filterStatus.value)
+  if (priceFilter.value && priceCurrencies.value.includes(priceFilter.value.currency)) {
     const { currency, minPrice, maxPrice } = priceFilter.value
     params.set('currency', currency)
     if (minPrice) params.set('minPrice', minPrice)
@@ -354,7 +353,7 @@ const handlePageChange = (page: number) => {
 }
 
 let latestRequest = 0
-const fetchProducts = async () => {
+const fetchProducts = async (retryPermissions = true) => {
   const requestId = ++latestRequest
   loading.value = true
   try {
@@ -364,11 +363,28 @@ const fetchProducts = async () => {
     const res = await request.get(`/api/products?${params.toString()}`)
     if (requestId !== latestRequest) return
     if (res.data.code === 200 && res.data.data) {
+      access.value = res.data.data.access
       tableData.value = res.data.data.list || []
       total.value = res.data.data.total || 0
     }
-  } catch (error) {
+  } catch (error: unknown) {
     if (requestId !== latestRequest) return
+    tableData.value = []
+    total.value = 0
+    if ((error as { response?: { status?: number } }).response?.status === 403 && retryPermissions) {
+      try {
+        const freshAccess = await getProductFieldAccess()
+        if (requestId !== latestRequest) return
+        access.value = freshAccess
+        if (!searchLabel.value) searchKeyword.value = ''
+        if (!canSee('series')) { filterSeries.value = ''; seriesOptions.value = [] }
+        if (!canSee('product_status')) filterStatus.value = ''
+        if (priceFilter.value && !priceCurrencies.value.includes(priceFilter.value.currency)) priceFilter.value = undefined
+        currentPage.value = 1
+        await fetchProducts(false)
+        return
+      } catch { access.value = undefined }
+    }
     console.error('获取数据失败', error)
     ElMessage.error(t("获取产品列表失败"))
   } finally {
@@ -400,9 +416,9 @@ const handleDelete = (id: number) => {
   })
 }
 
-onMounted(() => {
-  fetchSeries()
-  fetchProducts()
+onMounted(async () => {
+  await fetchProducts()
+  if (canSee('series')) await fetchSeries()
 })
 </script>
 
@@ -436,10 +452,6 @@ onMounted(() => {
 
   .el-button + .el-button { margin-left: 0; }
 
-  .search-type-select {
-    width: 160px;
-  }
-
   .search-input {
     width: 240px;
   }
@@ -447,11 +459,6 @@ onMounted(() => {
   .series-filter, .status-filter {
     width: 140px;
   }
-}
-
-// 窄屏下搜索框已说明搜索方式，省去只有一个选项的重复控件。
-@media (max-width: 1640px) {
-  .search-area .search-type-select { display: none; }
 }
 
 .series-add {

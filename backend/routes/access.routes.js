@@ -5,8 +5,61 @@ const { MODULES, ensureAccess, getModules } = require('../services/access.servic
 const users = require('../controllers/users.controller');
 const { salesTeams, readSnapshot } = require('../services/sales-teams.service');
 const { syncDirectory, DirectoryError } = require('../services/feishu-directory.service');
+const { listProfiles, saveProfile } = require('../services/product-field-access');
+const { importDirectoryDepartments } = require('../services/erp-directory-import');
+const { linkAccount, saveGroupScope } = require('../services/product-permission-groups');
 const router = express.Router();
 router.use(verifyToken, requireRole('super_admin'));
+
+router.get('/product-fields', async (_req, res, next) => {
+  try {
+    res.set('Cache-Control', 'private, no-store').json({ code: 200, data: await listProfiles(db) });
+  } catch (error) { next(error); }
+});
+router.post('/product-fields/sync-directory', async (_req, res, next) => {
+  try {
+    await syncDirectory(db, process.env, undefined, undefined, { companyOnly: true });
+    res.set('Cache-Control', 'private, no-store').json({ code: 200, data: await listProfiles(db) });
+  } catch (error) {
+    if (error instanceof DirectoryError) return res.status(422).json({ code: 422, message: error.message });
+    next(error);
+  }
+});
+router.put('/product-fields/bindings/:id', async (req, res, next) => {
+  try {
+    await linkAccount(db, req.params.id, req.body?.memberKey, req.user.id);
+    res.json({ code: 200 });
+  } catch (error) {
+    if ([400, 404, 409].includes(error.status)) return res.status(error.status).json({ code: error.status, message: error.message });
+    next(error);
+  }
+});
+router.post('/product-fields/import-departments', async (_req, res, next) => {
+  try {
+    res.json({ code: 200, data: await importDirectoryDepartments(db) });
+  } catch (error) {
+    if (error.status === 422) return res.status(422).json({ code: 422, message: error.message });
+    next(error);
+  }
+});
+router.put('/product-fields/group-scope/:id', async (req, res, next) => {
+  try {
+    await saveGroupScope(db, req.params.id, req.body?.scope, req.user.id);
+    res.set('Cache-Control', 'private, no-store').json({ code: 200, data: await listProfiles(db) });
+  } catch (error) {
+    if ([400, 404, 409].includes(error.status)) return res.status(error.status).json({ code: error.status, message: error.message });
+    next(error);
+  }
+});
+router.put('/product-fields/:type/:id', async (req, res, next) => {
+  try {
+    const rules = await saveProfile(db, req.params.type, req.params.id, req.user.id, req.body?.rules);
+    res.json({ code: 200, data: { rules } });
+  } catch (error) {
+    if ([400, 404].includes(error.status)) return res.status(error.status).json({ code: error.status, message: error.message });
+    next(error);
+  }
+});
 
 async function getDirectory(_req, res, next) {
   try {
@@ -26,7 +79,11 @@ async function getDirectory(_req, res, next) {
       if (duplicates.has(member.name)) member.ambiguous = true;
     }
     res.set('Cache-Control', 'no-store').json({ code: 200, data: {
-      groups, syncedAt, company: company ? { ...company.members, syncedAt: company.syncedAt } : null
+      groups, syncedAt, company: company ? {
+        ...company.members,
+        people: people.map(({ memberKey: _key, ...person }) => person),
+        syncedAt: company.syncedAt
+      } : null
     } });
   } catch (error) { next(error); }
 }

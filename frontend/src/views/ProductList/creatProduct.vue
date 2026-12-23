@@ -1,5 +1,6 @@
 ﻿<template>
   <div class="create-product" v-loading="loading">
+    <el-alert v-if="accessError" :title="accessError" type="error" show-icon :closable="false" />
 
     <div v-for="section in sections" :key="section.title" class="form-section">
       <div class="section-title">{{ $t(section.title) }}</div>
@@ -23,7 +24,7 @@
       </div>
     </div>
 
-    <div class="form-section">
+    <div v-if="imageTabList.length" class="form-section">
       <div class="section-title">{{ $t("产品图片") }}</div>
 
       <div class="extra-tabs">
@@ -82,7 +83,7 @@
     </div>
 
     <div class="product-actions">
-      <el-button type="primary" :loading="isSubmitting" :disabled="loading || uploadsInProgress > 0" @click="handleSubmit">{{ $t("保存产品") }}</el-button>
+      <el-button v-if="canSave" type="primary" :loading="isSubmitting" :disabled="loading || uploadsInProgress > 0" @click="handleSubmit">{{ $t("保存产品") }}</el-button>
       <el-button @click="router.push('/products')">{{ $t("取消") }}</el-button>
     </div>
   </div>
@@ -100,21 +101,27 @@ import request from '@/utils/request'
 import ProductImages from './ProductImages.vue'
 import { parseImageField } from './images'
 import { getProductSeries } from '@/api/productSeries'
+import { getProductFieldAccess, type ProductFieldAccess } from '@/api/productFieldAccess'
 
 const router = useRouter()
 const route = useRoute()
+const productId = typeof route.query.id === 'string' ? route.query.id : undefined
 const isSubmitting = ref(false)
 const uploadsInProgress = ref(0)
 const allowEmptyName = ref(false)
-const loading = ref(false)
+const loading = ref(true)
+const access = ref<ProductFieldAccess>()
+const accessError = ref('')
+const canSave = computed(() => route.query.id ? access.value?.canEdit : access.value?.canCreate)
+const canSee = (key: string) => !!canSave.value && !!access.value?.visible.includes(key)
 let isUnmounted = false
 const abortController = new AbortController()
 
 const activeImageTab = ref('product')
-const imageTabList = [
-  { label: '产品图片', key: 'product' },
-  { label: '品牌包装图片', key: 'brand' }
-]
+const imageTabList = computed(() => [
+  { label: '产品图片', key: 'product', field: 'product_image' },
+  { label: '品牌包装图片', key: 'brand', field: 'brand_package_image' }
+].filter(tab => canSee(tab.field)))
 
 const seriesOptions = ref<string[]>([])
 
@@ -186,39 +193,33 @@ const removeBrandImage = (index: number) => {
 const formData = reactive<Record<string, string>>({
   series: !route.query.id && typeof route.query.series === 'string' ? route.query.series : ''
 })
-const sections = computed(() => productSections(formData))
+const sections = computed(() => productSections(formData, canSave.value ? access.value?.visible ?? [] : []))
 
-const fetchProductDetail = async () => {
-  const id = route.query.id
-  if (!id) return
-
-  loading.value = true
+onMounted(async () => {
   try {
-    const res = await request.get(`/api/products/${id}`, {
-      signal: abortController.signal
-    })
-    if (isUnmounted) return
-    if (res.data.code === 200 && res.data.data) {
+    const id = route.query.id
+    if (id) {
+      if (typeof id !== 'string' || !/^\d+$/.test(id)) throw new Error('Invalid product id')
+      const res = await request.get(`/api/products/${id}`, { signal: abortController.signal })
+      if (isUnmounted) return
       const data = res.data.data
+      access.value = res.data.access
       allowEmptyName.value = !data.product_name?.trim()
-      for (const key of allKeys) formData[key] = data[key] ?? ''
+      for (const key of allKeys) if (canSee(key)) formData[key] = data[key] ?? ''
       productImages.value = parseImageField(data.product_image)
       brandImages.value = parseImageField(data.brand_package_image)
+    } else {
+      const permitted = await getProductFieldAccess()
+      if (isUnmounted) return
+      access.value = permitted
     }
-  } catch (error) {
-    if ((error as any).code !== 'ERR_CANCELED') {
-      ElMessage.error(t("获取产品详情失败"))
-    }
-  } finally {
-    loading.value = false
-  }
-}
-
-onMounted(() => {
-  fetchSeriesOptions()
-  if (route.query.id) {
-    fetchProductDetail()
-  }
+    if (!canSave.value) accessError.value = t('没有相应的产品字段权限')
+    activeImageTab.value = imageTabList.value[0]?.key ?? ''
+    if (canSee('series')) void fetchSeriesOptions()
+  } catch (error: unknown) {
+    if (!isUnmounted) accessError.value = (error as { response?: { data?: { message?: string } } })
+      .response?.data?.message || t('获取产品详情失败')
+  } finally { loading.value = false }
 })
 
 onUnmounted(() => {
@@ -227,28 +228,29 @@ onUnmounted(() => {
 })
 
 const handleSubmit = async () => {
-  if (isSubmitting.value || loading.value || uploadsInProgress.value) return
+  if (!canSave.value || isSubmitting.value || loading.value || uploadsInProgress.value) return
 
-  if (!allowEmptyName.value && !formData.product_name?.trim()) {
+  if (canSee('product_name') && !allowEmptyName.value && !formData.product_name?.trim()) {
     ElMessage.error(t("请输入产品名称"))
     return
   }
-  if (!formData.sku?.trim()) {
+  if (canSee('sku') && !formData.sku?.trim()) {
     ElMessage.error(t("请输入SKU"))
     return
   }
 
-  const id = route.query.id
+  const id = productId
   try {
     isSubmitting.value = true
 
     const submitData: Record<string, string> = {}
     for (const key of allKeys) {
+      if (!canSee(key) || key === 'product_image' || key === 'brand_package_image') continue
       const prop = key.replace(/_(\w)/g, (_, char) => char.toUpperCase())
       submitData[prop] = formData[key] ?? ''
     }
-    submitData.productImage = productImages.value.length ? JSON.stringify(productImages.value) : ''
-    submitData.brandPackageImage = brandImages.value.length ? JSON.stringify(brandImages.value) : ''
+    if (canSee('product_image')) submitData.productImage = productImages.value.length ? JSON.stringify(productImages.value) : ''
+    if (canSee('brand_package_image')) submitData.brandPackageImage = brandImages.value.length ? JSON.stringify(brandImages.value) : ''
 
     let response
     if (id) {
@@ -272,7 +274,7 @@ const handleSubmit = async () => {
     if ((error as any).code === 'ECONNABORTED') {
       ElMessage.error(t("请求超时，请稍后重试"))
     } else {
-      ElMessage.error(t("保存失败，请检查后端服务"))
+      ElMessage.error((error as any).response?.data?.message || t("保存失败，请检查后端服务"))
     }
   } finally {
     isSubmitting.value = false

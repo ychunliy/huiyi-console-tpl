@@ -1,4 +1,5 @@
 const { productColumns, productFilter } = require('../services/product-fields');
+const { accessFor, selectFields, safeRow } = require('../services/product-field-access');
 const ExcelJS = require('exceljs');
 const db = require('../config/db');
 
@@ -16,12 +17,16 @@ const firstImageUrl = (value) => {
 
 exports.exportProducts = async (req, res) => {
   try {
-    const { whereSql, params, error } = productFilter(req);
-    if (error) return res.status(400).json({ code: 400, message: error });
-    const [rows] = await db.query(`SELECT p.* FROM products p ${whereSql} ORDER BY p.created_at DESC`, params);
+    const access = await accessFor(db, req.user);
+    const { whereSql, params, error, status = 400 } = productFilter(req, access.visible);
+    if (error) return res.status(status).json({ code: status, message: error });
+    const columns = productColumns(req.query.series).filter(column => access.download.includes(column.key));
+    if (!columns.length) return res.status(403).json({ code: 403, message: '当前没有可下载的产品字段' });
+    const keys = columns.map(column => column.key);
+    const [rows] = await db.query(`SELECT ${selectFields(keys).join(', ')} FROM products p ${whereSql} ORDER BY p.created_at DESC`, params);
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet('产品列表');
-    sheet.columns = productColumns(req.query.series).map(({ key, header }) => ({
+    sheet.columns = columns.map(({ key, header }) => ({
       key, header, width: Math.max(16, header.length * 2 + 4)
     }));
 
@@ -36,11 +41,11 @@ exports.exportProducts = async (req, res) => {
     titleRow.height = 40;
 
     rows.forEach(row => {
-      sheet.addRow({
-        ...row,
-        product_image: firstImageUrl(row.product_image),
-        brand_package_image: firstImageUrl(row.brand_package_image)
-      });
+      const output = safeRow(row, keys);
+      for (const key of ['product_image', 'brand_package_image']) {
+        if (keys.includes(key)) output[key] = firstImageUrl(output[key]);
+      }
+      sheet.addRow(output);
     });
 
     sheet.eachRow((row, rowNumber) => {
@@ -54,6 +59,7 @@ exports.exportProducts = async (req, res) => {
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     );
     res.setHeader('Content-Disposition', 'attachment; filename=products.xlsx');
+    res.setHeader('Cache-Control', 'private, no-store');
 
     await workbook.xlsx.write(res);
     res.end();

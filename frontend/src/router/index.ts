@@ -11,8 +11,16 @@ const routes = [
     component: Layout,
     children: [
       {
-        path: 'permissions', name: 'Permissions', component: () => import('../views/permissions/index.vue'),
-        meta: { title: '权限管理', requiresAuth: true }
+        path: 'permissions', redirect: '/permissions/roles'
+      },
+      {
+        path: 'permissions/roles', name: 'Permissions', component: () => import('../views/permissions/index.vue'),
+        meta: { title: '账号与角色权限', requiresAuth: true }
+      },
+      {
+        path: 'permissions/product-fields', name: 'ProductFieldPermissions',
+        component: () => import('../views/permissions/ProductFields.vue'),
+        meta: { title: '产品字段权限', requiresAuth: true }
       },
       {
         path: 'no-access', name: 'NoAccess',

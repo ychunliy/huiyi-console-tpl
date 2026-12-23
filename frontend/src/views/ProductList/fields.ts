@@ -55,18 +55,18 @@ const sections: Record<string, FieldKey[]> = {
 // Only the form and detail view need multiline controls; keep list widths unchanged.
 const multiline = new Set<FieldKey>(['product_code', 'product_name', 'english_name', 'package_english_name', 'material'])
 
-export function productSections(data: Record<string, string>) {
+export function productSections(data: Record<string, string>, visible?: readonly string[]) {
   const columns = new Map(productColumns(data.series).map(field => [field.key, field]))
   // Keep populated legacy fields accessible even when the new sheet omits them.
   for (const field of productColumns('')) {
     if (!columns.has(field.key) && data[field.key] != null && data[field.key] !== '') columns.set(field.key, field)
   }
   return Object.entries(sections).map(([title, keys]) => ({
-    title, fields: keys.filter(key => columns.has(key)).map(key => {
+    title, fields: keys.filter(key => columns.has(key) && (!visible || visible.includes(key))).map(key => {
       const field = columns.get(key)!
       return multiline.has(key) ? { ...field, type: 'textarea' } : field
     })
-  }))
+  })).filter(section => section.fields.length)
 }
 
 export function displayValue(value: unknown) {

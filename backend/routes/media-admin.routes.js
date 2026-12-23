@@ -5,6 +5,7 @@ const https = require('node:https');
 const { pipeline } = require('node:stream');
 const { verifyToken } = require('../middleware/auth');
 const db = require('../config/db');
+const { accessFor } = require('../services/product-field-access');
 const router = express.Router();
 router.use(verifyToken);
 router.use((req, res, next) => {
@@ -16,8 +17,13 @@ router.use((req, res, next) => {
 // Only expose the product fields needed for material model selectors.
 router.get('/product-options', async (req, res, next) => {
   try {
-    const [rows] = await db.query(`SELECT DISTINCT model, series FROM products
-      WHERE model IS NOT NULL AND model <> '' ORDER BY model`);
+    const access = await accessFor(db, req.user);
+    res.set('Cache-Control', 'private, no-store');
+    if (!access.visible.includes('model')) return res.json({ items: [] });
+    const series = access.visible.includes('series') ? 'series' : "'' AS series";
+    const scope = req.user.role === 'super_admin' ? '' : ' AND department_id = ?';
+    const [rows] = await db.query(`SELECT DISTINCT model, ${series} FROM products
+      WHERE model IS NOT NULL AND model <> ''${scope} ORDER BY model`, scope ? [req.user.department_id ?? null] : []);
     res.json({ items: rows });
   } catch (error) { next(error); }
 });
