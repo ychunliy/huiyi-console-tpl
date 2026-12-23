@@ -37,16 +37,16 @@
           </el-button>
         </template>
       </el-input>
-      <el-select v-model="departmentFilter" :placeholder='$t("部门")' clearable class="status-select" @change="handleSearch">
+      <el-select v-model="departmentFilter" :placeholder='$t("部门")' filterable clearable class="status-select" @change="handleSearch">
         <el-option v-for="d in options.departments" :key="d" :label="d" :value="d" />
       </el-select>
-      <el-select v-model="docTypeFilter" :placeholder='$t("单据类型")' clearable class="status-select" @change="handleSearch">
+      <el-select v-model="docTypeFilter" :placeholder='$t("单据类型")' filterable clearable class="status-select" @change="handleSearch">
         <el-option v-for="t in options.docTypes" :key="t" :label="$t(t)" :value="t" />
       </el-select>
-      <el-select v-model="statusFilter" :placeholder='$t("单据状态")' clearable class="status-select" @change="handleSearch">
+      <el-select v-model="statusFilter" :placeholder='$t("单据状态")' filterable clearable class="status-select" @change="handleSearch">
         <el-option v-for="s in options.statuses" :key="s" :label="$t(s)" :value="s" />
       </el-select>
-      <el-select v-model="salesFilter" :placeholder='$t("业务员")' clearable class="status-select" @change="handleSearch">
+      <el-select v-model="salesFilter" :placeholder='$t("业务员")' filterable clearable class="status-select" @change="handleSearch">
         <el-option v-for="p in options.salesPeople" :key="p" :label="p" :value="p" />
       </el-select>
       <el-date-picker

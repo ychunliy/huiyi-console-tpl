@@ -29,7 +29,7 @@ const snapshotFields = [...inventoryFields, 'DocumentType.Name', 'SaleDepartment
   'OrderBy.Code', 'OrderBy.Name', 'OrderBy.Customer.CreatedOn', 'OrderBy.Customer.DescFlexField.CombineName',
   'DescFlexField.CombineName', 'Memo', 'CreatedOn', 'TotalMoneyTC', 'TotalMoneyAC', 'TotalMoneyFC',
   'PreRecMoneyAC',
-  'TotalTaxTC', 'TotalTaxAC', 'TotalTaxFC', 'TC.Code', 'TC.Name',
+  'TotalTaxTC', 'TotalTaxAC', 'TotalTaxFC', 'TC.Code', 'TC.Name', 'AC.Code', 'AC.Name',
   'SOLines.ItemInfo.ItemCode', 'SOLines.ItemInfo.ItemName', 'SOLines.ItemInfo.ItemID.SPECS',
   'SOLines.FinallyPriceTC', 'SOLines.OrderPriceTC', 'SOLines.OrderByQtyTU', 'SOLines.TotalMoneyTC', 'SOLines.TotalMoneyAC',
   'SOLines.TotalMoneyFC', 'SOLines.TaxMoneyTC', 'SOLines.TaxMoneyAC', 'SOLines.TaxMoneyFC',

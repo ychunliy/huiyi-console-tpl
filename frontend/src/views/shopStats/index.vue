@@ -7,11 +7,11 @@
         <p>{{ $t("各店铺订单与销售表现概览") }}</p>
       </div>
       <div class="head-right">
-        <el-select v-model="platformFilter" class="platform-select order-platform" :aria-label="$t('平台')" @change="rankingMetric = undefined; load()">
+        <el-select v-model="platformFilter" class="platform-select order-platform" :aria-label="$t('平台')" @change="changePlatform">
           <el-option :label="$t('全部平台')" value="all" />
           <el-option v-for="key in report?.platforms" :key="key" :label="platformName(key)" :value="key" />
         </el-select>
-        <el-select v-model="currencyFilter" class="platform-select" :aria-label="$t('金额币种')" @change="load">
+        <el-select v-model="currencyFilter" class="platform-select" :aria-label="$t('金额币种')" :disabled="loading" @change="load">
           <el-option :label="currency && currencyFilter === 'auto' ? $t('自动') + ' · ' + currency : $t('自动选币种')" value="auto" />
           <el-option v-for="code in report?.currencies" :key="code" :label="code" :value="code" />
         </el-select>
@@ -38,15 +38,15 @@
           <span v-if="report.period.start">{{ report.period.start }} 至 {{ report.period.end }}</span>
           <span v-if="report.coverage.undatedOrders" class="notice">{{ report.coverage.undatedOrders }} 单无日期，不计入趋势</span>
           <span>C端 {{ report.coverage.cOrders }} 单 · B端 {{ report.coverage.bOrders }} 单</span>
-          <span v-if="report.coverage.unassignedBOrders" class="notice">B端待归组 {{ report.coverage.unassignedBOrders }} 单，已计入总数</span>
+          <span v-if="report.coverage.unassignedBOrders" class="notice">B端 {{ report.coverage.unassignedBOrders }} 单未归组，未纳入统计</span>
           <span v-if="hasSales">{{ currency }} 金额统计 {{ report.totals.amountOrders }} 单</span>
           <span v-if="report.coverage.unknownCurrencyOrders" class="notice">{{ report.coverage.unknownCurrencyOrders }} 单未标币种，不计金额</span>
           <el-popover trigger="click" placement="bottom" :width="310">
             <template #reference><el-button link type="primary">{{ $t('统计口径') }}</el-button></template>
             <div class="report-rules">
-              <p>C端按下单日期和店铺，B端按业务日期和销售组统计，已核准视为已发货。按当前名单匹配 U9 销售业务员，缺失时取业务员。未匹配或重名的订单计入汇总和整体趋势，不参与组排名。占比按筛选后全部订单计算。<template v-if="report.period.previousStart">上期：{{ report.period.previousStart }} 至 {{ report.period.previousEnd }}。</template></p>
+              <p>C端按下单日期和店铺统计。B端按业务日期统计，只纳入成功匹配到五个销售组的订单，已核准视为已发货。优先匹配 U9 销售业务员，缺失时取业务员。占比按当前纳入统计的订单总数计算。<template v-if="report.period.previousStart">上期：{{ report.period.previousStart }} 至 {{ report.period.previousEnd }}。</template></p>
               <p>已发货包含已发货、已完成和B端已核准订单；未发货包含待付款、待发货订单。已取消和其他状态仅在“全部”中显示。</p>
-              <p>币种只影响金额类指标，不换汇。自动选择本期可统计订单最多的币种。销售额统计待发货、已发货、已完成订单，C端取实付，B端取订单总额，客单价按计入金额的单数计算。</p>
+              <p>只显示当前筛选条件下有可统计金额的币种。币种只影响金额类指标，不换汇。自动选择本期可统计订单最多的币种。销售额统计待发货、已发货、已完成订单，C端取实付，B端取订单总额，客单价按计入金额的单数计算。</p>
               <p>退款率为有退款金额的订单数 ÷ 全部订单数，B端按退货金额判断。{{ report.coverage.missingRefundOrders }} 单缺少退款金额；全部缺失时显示 —。</p>
             </div>
           </el-popover>
@@ -330,6 +330,12 @@ const loading = ref(true)
 const errorMessage = ref('')
 let pending: AbortController | undefined
 
+function changePlatform() {
+  rankingMetric.value = undefined
+  currencyFilter.value = 'auto'
+  load()
+}
+
 async function load() {
   clearHover()
   pending?.abort()
@@ -344,6 +350,9 @@ async function load() {
     }, controller.signal)
     if (controller.signal.aborted) return
     if (data.code !== 200 || !data.data) throw new Error('Invalid report')
+    if (currencyFilter.value !== 'auto' && !data.data.currencies.includes(currencyFilter.value)) {
+      currencyFilter.value = 'auto'
+    }
     report.value = data.data
     if (!hasSales.value) metric.value = 'orders'
   } catch (error) {
@@ -600,8 +609,6 @@ function hoverTrend(event: PointerEvent, chart: 'trend' | 'multi') {
   const top = [...series].sort((a, b) => b.values[index] - a.values[index]).slice(0, 5)
   if (!top.includes(selected)) top.push(selected)
   const rows = top.map(s => ({ label: s.label, value: orderCount(s.values[index]), color: s.color, active: s === selected }))
-  const unassigned = day.orders - series.reduce((sum, item) => sum + item.values[index], 0)
-  if (unassigned > 0) rows.push({ label: t('B端待归组'), value: orderCount(unassigned), color: '#d97706', active: false })
   showTip(event, day.date + ' · ' + t('合计') + ' ' + total.value, rows, {
     chart, series: selected.id, point: { ...selected.points[index], color: selected.color }
   })

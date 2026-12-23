@@ -9,6 +9,46 @@ const b = (fields = {}) => ({ stat_date: today, department: 'Test', sales_person
   currency: null, total_amount: 100, refund_amount: 0, ...fields });
 const sum = values => values.reduce((a, v) => a + v, 0);
 
+test('币种选项跟随平台，平台列表仍包含全部可选平台', () => {
+  const rows = [c(), c({ platform: 'alibaba1688', currency: 'CNY' })];
+  const metadata = [...rows, { platform: 'b2b', currency: null }];
+  const shopify = buildReport(rows, [b()], metadata, options({ platform: 'shopify' }));
+  assert.deepEqual(shopify.currencies, ['USD']);
+  assert.deepEqual(shopify.platforms, ['alibaba1688', 'b2b', 'shopify']);
+  assert.equal(shopify.selectedCurrency, 'USD');
+  assert.equal(shopify.totals.sales, 10.1);
+  assert.deepEqual(buildReport(rows, [b()], metadata, options()).currencies, ['CNY', 'USD']);
+  assert.deepEqual(buildReport(rows, [b()], metadata, options({ platform: 'b2b' })).currencies, []);
+});
+
+test('币种选项只来自本期可计金额的订单，不显示未归组、上期或筛选排除的币种', () => {
+  const bRows = [
+    b({ currency: 'USD', total_amount: 200 }),
+    b({ currency: 'CNY', total_amount: 0 }),
+    b({ currency: 'HKD', sales_person: '未归组人员' }),
+    b({ currency: 'EUR', stat_date: '2026-12-11' }),
+    b({ currency: 'JPY', status: '已作废' }),
+    b({ currency: 'GBP', total_amount: null }),
+    b({ currency: 'CAD', status: '待核准' }),
+  ];
+  const cRows = [c({ currency: 'AUD', is_counted: 0 })];
+  const metadata = [{ platform: 'b2b' }, { platform: 'shopify' }];
+  const report = buildReport(cRows, bRows, metadata,
+    options({ platform: 'b2b', shipping: 'shipped', currency: 'HKD' }));
+  assert.deepEqual(report.currencies, ['CNY', 'USD']);
+  assert.deepEqual(report.platforms, ['b2b', 'shopify']);
+  assert.equal(report.selectedCurrency, 'CNY');
+  assert.equal(report.totals.sales, 0);
+  assert.equal(report.totals.aov, 0);
+  const usd = buildReport(cRows, bRows, metadata, options({ platform: 'b2b', currency: 'USD' }));
+  assert.equal(usd.selectedCurrency, 'USD');
+  assert.equal(usd.totals.sales, 200);
+  const empty = buildReport(cRows, bRows, metadata, options({ platform: 'shopify', performanceOnly: '1', currency: 'AUD' }));
+  assert.deepEqual(empty.currencies, []);
+  assert.equal(empty.selectedCurrency, null);
+  assert.equal(empty.totals.sales, null);
+});
+
 test('本期与前一期按自然日划分，补齐空日期，按同币种对比', () => {
   const report = buildReport(['04', '05', '11', '12', '13', '18', '19'].map(day => c({
     stat_date: `2026-12-${day}`, paid_amount: day === '18' ? '0.10' : '0.20'
@@ -148,4 +188,23 @@ test('发货筛选覆盖两端、本期及上期，取消和其他状态不归�
   assert.equal(sum(shipped.topRegions.map(region => region.count)), 3);
   assert.equal(run({ shipping: 'shipped', platform: 'b2b' }).totals.orders, 1);
   assert.equal(run({ shipping: 'unshipped', platform: 'shopify' }).shopStats[0].orders, 2);
+});
+
+test('全部平台报表的本期和上期均排除未归组 B 端订单，C 端仍正常统计', () => {
+  const previousDate = '2026-12-11';
+  const excluded = { sales_person: '未归组人员', currency: 'EUR', refund_amount: 50, total_amount: 500 };
+  const report = buildReport([c()], [
+    b({ currency: 'USD' }), b(excluded), b(excluded),
+    b({ stat_date: previousDate, currency: 'USD' }), b({ ...excluded, stat_date: previousDate })
+  ], [], options());
+
+  assert.equal(report.coverage.unassignedBOrders, 2);
+  assert.equal(report.coverage.cOrders, 1);
+  assert.equal(report.coverage.bOrders, 1);
+  assert.equal(report.selectedCurrency, 'USD');
+  assert.equal(report.totals.orders, 2);
+  assert.equal(report.totals.sales, 110.1);
+  assert.equal(report.totals.refunds, 0);
+  assert.equal(report.previous.orders, 1);
+  assert.equal(report.previous.sales, 100);
 });

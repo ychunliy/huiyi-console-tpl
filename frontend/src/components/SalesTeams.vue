@@ -20,6 +20,7 @@
         <div v-if="group.members.length" class="members">
           <div v-for="member in group.members" :key="member.name" class="member">
             <span>{{ member.name }}</span>
+            <small v-if="member.orderAliases?.length">U9：{{ member.orderAliases.join('、') }}</small>
             <small :class="{ warning: member.ambiguous || (syncedAt && !member.verified) }">{{ member.ambiguous ? $t('重名或跨组，待核对') : member.verified ? $t('飞书已核对') : syncedAt ? $t('飞书未匹配') : $t('人工分组') }}</small>
             <small v-if="member.sameNameAccount">{{ $t('已有同名账号，请核对') }}</small>
             <el-button v-else-if="mode === 'permissions' && !member.ambiguous" link type="primary" @click="createAccount(member.name, group.name)">{{ $t('开通账号') }}</el-button>
@@ -35,7 +36,7 @@ import { ref } from 'vue'
 import { locale, t } from '@/i18n'
 import request from '@/utils/request'
 
-interface Member { name: string; ambiguous: boolean; verified: boolean; sameNameAccount: boolean }
+interface Member { name: string; ambiguous: boolean; verified: boolean; orderAliases?: string[]; sameNameAccount: boolean }
 interface TeamDirectory { company: { salesUpdated: boolean } | null; syncedAt: string | null; groups: { name: string; pending: boolean; members: Member[] }[] }
 const props = defineProps<{
   mode: 'departments' | 'permissions'

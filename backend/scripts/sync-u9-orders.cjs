@@ -25,10 +25,11 @@ function node(script, ...args) {
 
 function main() {
   const argument = process.argv[2];
+  const currencyOnly = argument === '--currency-only';
   const missingOrder = argument?.match(/^--allow-missing-order=([A-Za-z0-9_-]+)$/)?.[1];
-  assert.ok(process.argv.length <= 3 && (!argument?.startsWith('--') || missingOrder),
-    'Expected a batch path or --allow-missing-order=<order number>');
-  const existingBatch = missingOrder ? undefined : argument;
+  assert.ok(process.argv.length <= (currencyOnly ? 4 : 3) && (!argument?.startsWith('--') || missingOrder || currencyOnly),
+    'Expected a batch path, --currency-only [batch path] or --allow-missing-order=<order number>');
+  const existingBatch = currencyOnly ? process.argv[3] : missingOrder ? undefined : argument;
   const batch = existingBatch ? path.resolve(existingBatch) : JSON.parse(node('download-u9-snapshot.js')).output;
   if (!existingBatch) node('prepare-u9-batch.js', batch);
   const manifest = path.join(batch, 'batch.json');
@@ -38,7 +39,9 @@ function main() {
     metadata.allowedMissingOrder = missingOrder;
     fs.writeFileSync(manifest, JSON.stringify(metadata, null, 2));
   }
-  node('import-u9-batch.cjs', 'local', 'preflight', batch);
+  const preflight = currencyOnly ? 'currency-preview' : 'preflight';
+  const apply = currencyOnly ? 'currency-backfill' : 'apply';
+  node('import-u9-batch.cjs', 'local', preflight, batch);
   const remote = run('ssh', [...options, target, 'mktemp -d /root/u9-daily.XXXXXXXX']);
   assert.match(remote, /^\/root\/u9-daily\.[A-Za-z0-9]{8}$/);
   const source = fs.readFileSync(path.join(backend, 'services', 'b2b-reconciliation.service.js'), 'utf8');
@@ -48,14 +51,15 @@ function main() {
   const reconciliation = path.join(batch, 'reconciliation.cjs');
   fs.writeFileSync(reconciliation, portable);
   run('scp', [...options, path.join(__dirname, 'import-u9-batch.cjs'), reconciliation,
+    path.join(backend, 'services', 'u9-accounting-currency.service.js'),
     path.join(batch, 'batch.json'), path.join(batch, metadata.sourceName), target + ':' + remote + '/']);
   const remoteImport = action => JSON.parse(run('ssh', [...options, target,
     'umask 077 && cd ' + remote + ' && node import-u9-batch.cjs production ' + action]));
-  remoteImport('preflight');
-  const local = JSON.parse(node('import-u9-batch.cjs', 'local', 'apply', batch));
+  remoteImport(preflight);
+  const local = JSON.parse(node('import-u9-batch.cjs', 'local', apply, batch));
   let production;
   try {
-    production = remoteImport('apply');
+    production = remoteImport(apply);
   } catch (error) {
     fs.writeFileSync(path.join(batch, 'sync-result.json'), JSON.stringify({
       status: 'PRODUCTION_FAILED', allowedMissingOrder: metadata.allowedMissingOrder,
@@ -63,10 +67,10 @@ function main() {
     }, null, 2));
     throw error;
   }
-  const report = { status: 'SYNC_VERIFIED', scope: metadata.scope,
+  const report = { status: currencyOnly ? 'CURRENCY_BACKFILL_DONE' : 'SYNC_VERIFIED', scope: metadata.scope,
     allowedMissingOrder: metadata.allowedMissingOrder, local, production };
   fs.writeFileSync(path.join(batch, 'sync-result.json'), JSON.stringify(report, null, 2));
-  console.log(JSON.stringify({ status: report.status, ...metadata.expected, report: path.join(batch, 'sync-result.json') }));
+  console.log(JSON.stringify({ status: report.status, ...(currencyOnly ? { local, production } : metadata.expected), report: path.join(batch, 'sync-result.json') }));
 }
 
 try {

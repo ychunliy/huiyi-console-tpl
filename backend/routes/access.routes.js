@@ -19,10 +19,10 @@ async function getDirectory(_req, res, next) {
       if (names.has(person.name)) duplicates.add(person.name);
       names.add(person.name);
     }
-    const [existing] = await db.query('SELECT DISTINCT real_name FROM users WHERE real_name IN (?)', [members.map(m => m.name)]);
+    const [existing] = await db.query('SELECT DISTINCT real_name FROM users WHERE real_name IN (?)', [members.flatMap(m => [m.name, ...(m.orderAliases || [])])]);
     const accounts = new Set(existing.map(row => row.real_name));
     for (const member of members) {
-      member.sameNameAccount = accounts.has(member.name);
+      member.sameNameAccount = accounts.has(member.name) || !!member.orderAliases?.some(alias => accounts.has(alias));
       if (duplicates.has(member.name)) member.ambiguous = true;
     }
     res.set('Cache-Control', 'no-store').json({ code: 200, data: {

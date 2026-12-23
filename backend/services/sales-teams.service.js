@@ -7,6 +7,10 @@ const mkTeams = [
 ];
 const grDepartments = ['GR海外代理销售', 'GR国内代理销售'];
 const targets = [mkDepartment, ...grDepartments];
+// 用户确认的 U9 姓名对应关系，以飞书名单上的成员为准。
+const orderAliases = [
+  { alias: '靖庆哲', member: '靖哲', group: 'GR海外代理销售' }
+];
 
 function salesTeams(snapshot = null) {
   const directory = snapshot?.members;
@@ -25,12 +29,27 @@ function salesTeams(snapshot = null) {
       byName.set(name, seen.get(name) > 1 || byName.has(name) ? null : team.name);
     }
   }
+  const aliasesByMember = new Map();
+  const mergedAliases = new Set();
+  for (const { alias, member, group } of orderAliases) {
+    if (byName.get(member) !== group) continue;
+    if (byName.has(alias) && byName.get(alias) !== group) {
+      byName.set(alias, null);
+      continue;
+    }
+    byName.set(alias, group);
+    aliasesByMember.set(member, [...(aliasesByMember.get(member) || []), alias]);
+    mergedAliases.add(alias);
+  }
   return {
     syncedAt: snapshot?.syncedAt || null,
     groups: teams.map(({ name, department, names }) => ({
       name, department, pending: !directory && department !== mkDepartment,
-      members: [...new Set(names)].map(person => ({
-        name: person, ambiguous: !byName.get(person), verified: !!directory?.[department].includes(person)
+      members: [...new Set(names)].filter(person => !mergedAliases.has(person)).map(person => ({
+        name: person,
+        ambiguous: !byName.get(person),
+        verified: directory?.[department]?.includes(person) ?? false,
+        orderAliases: aliasesByMember.get(person) || []
       }))
     })),
     resolve: person => byName.get(person) || null

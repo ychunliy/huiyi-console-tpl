@@ -5,15 +5,31 @@ const { syncDirectory, fetchDirectory, salesMembers } = require('../services/fei
 const { buildReport, parseOptions } = require('../services/shop-stats.service');
 const snapshot = { members: { 销售事业部: ['陈琳'], GR海外代理销售: ['甲'], GR国内代理销售: ['乙'] } };
 
-test('只按业务员精确归到五组，优先销售业务员；未匹配保留汇总但不参与排名，不返回人员资料', () => {
+test('靖庆哲的 U9 订单归到飞书的靖哲，名单只显示一次，归属冲突时待核对', () => {
+  const directory = structuredClone(snapshot);
+  directory.members.GR海外代理销售.push('靖哲', '靖庆哲');
+  const teams = salesTeams(directory);
+  assert.equal(teams.resolve('靖哲'), 'GR海外代理销售');
+  assert.equal(teams.resolve('靖庆哲'), 'GR海外代理销售');
+  const group = teams.groups.find(group => group.name === 'GR海外代理销售');
+  assert.deepEqual(group.members.map(member => member.name), ['甲', '靖哲']);
+  assert.deepEqual(group.members.find(member => member.name === '靖哲').orderAliases, ['靖庆哲']);
+  directory.members.GR国内代理销售.push('靖庆哲');
+  assert.equal(salesTeams(directory).resolve('靖庆哲'), null);
+  assert.equal(salesTeams(snapshot).resolve('靖庆哲'), null);
+});
+
+test('只统计能匹配到五组的订单，优先销售业务员，不返回人员资料', () => {
   const b = (sales_person, clerk) => ({ sales_person, clerk, department: '内贸二组', stat_date: '2026-12-22',
     currency: 'USD', total_amount: 10, status: '已核准' });
   const rows = [b('潘文斌','陈琳'), b(' 陈琳 '), b('', '徐逸玲'), b('黄朴'), b('甲'), b('乙'), b('未标注','陈琳'), b(null)];
   const run = directory => buildReport([], rows, [], parseOptions({ platform:'b2b' }), directory);
   const r = run(snapshot);
-  assert.equal(r.totals.orders, 8);
-  assert.equal(r.totals.sales, 80);
-  assert.equal(r.trend[0].orders, 8);
+  assert.equal(r.totals.orders, 6);
+  assert.equal(r.totals.sales, 60);
+  assert.equal(r.trend[0].orders, 6);
+  assert.equal(r.coverage.bOrders, 6);
+  assert.equal(r.statuses.find(status => status.key === 'shipped').count, 6);
   assert.equal(r.coverage.unassignedBOrders, 2);
   assert.deepEqual(Object.fromEntries(r.shopStats.map(g => [g.shopName, g.orders])), {
     MK内贸一组: 1, MK内贸二组: 2, MK外贸组: 1, GR国内代理销售: 1, GR海外代理销售: 1
