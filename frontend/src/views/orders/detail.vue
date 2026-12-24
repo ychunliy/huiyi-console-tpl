@@ -22,7 +22,7 @@
         <div class="summary-item">
           <span class="summary-label">{{ $t("退款金额") }}</span>
           <span class="summary-value" :class="{ 'is-danger': Number(order.refund_amount) > 0 }">
-            {{ formatAmount(order.refund_amount, order.currency) }}
+            {{ formatAmount(order.raw_data?.source === 'jushuitan-api' ? null : order.refund_amount, order.currency) }}
           </span>
         </div>
         <div class="summary-item">
@@ -158,7 +158,7 @@
               <div class="field">
                 <span class="field-label">{{ $t("退款金额") }}</span>
                 <span class="field-value amount" :class="{ refund: Number(order.refund_amount) > 0 }">
-                  {{ formatAmount(order.refund_amount, order.currency) }}
+                  {{ formatAmount(order.raw_data?.source === 'jushuitan-api' ? null : order.refund_amount, order.currency) }}
                 </span>
               </div>
             </div>
