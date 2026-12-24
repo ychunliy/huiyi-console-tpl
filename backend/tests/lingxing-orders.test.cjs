@@ -68,6 +68,37 @@ test('缺单不删，写入失败回滚并释放锁', async () => {
   }
 });
 
+test('正式模式的读取、替换和核对均限定领星两平台的近90天', async () => {
+  const batch = await download(reading);
+  const scopedQueries = [];
+  let committed = false;
+  const db = {
+    beginTransaction: async () => {},
+    commit: async () => { committed = true; },
+    rollback: async () => assert.fail('不应回滚'),
+    async query(sql, params) {
+      if (sql.includes('information_schema')) return [[{ ENGINE: 'InnoDB' }]];
+      if (sql.includes('GET_LOCK')) return [[{ acquired: 1 }]];
+      if (sql.includes('RELEASE_LOCK')) return [];
+      if (sql.startsWith('INSERT')) return [{ affectedRows: batch.rows.length }];
+      scopedQueries.push({ sql, params });
+      if (sql.includes('FOR UPDATE')) return [[]];
+      if (sql.startsWith('DELETE')) return [{ affectedRows: 0 }];
+      return [batch.rows];
+    },
+  };
+  const result = await replaceSnapshot(db, batch, true, { recentOnly: true });
+  assert.equal(result.applied, true);
+  assert.equal(committed, true);
+  assert.equal(scopedQueries.length, 3);
+  for (const { sql, params } of scopedQueries) {
+    assert.match(sql, /platform IN \('amazon','shopify'\)/);
+    assert.match(sql, /IN \('lingxing-api','lingxing-excel'\)/);
+    assert.match(sql, /order_time >= \? AND order_time < \?/);
+    assert.deepEqual(params, [batch.range.start, batch.range.until]);
+  }
+});
+
 test('临时表验证实际替换、重复运行和事务回滚（不触碰真实订单）', { skip: process.env.LX_TEMP_TEST !== '1' }, async () => {
   require('../config/load-env');
   const env = process.env;

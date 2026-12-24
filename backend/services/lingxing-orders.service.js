@@ -137,12 +137,14 @@ async function download(read, range = window90()) {
 
 
 // 仅替换领星来源的两个平台。原 CSV、其他平台和 B 端均不在删除范围内。
-const scope = `platform IN ('amazon','shopify') AND JSON_UNQUOTE(JSON_EXTRACT(raw_data,'$.source')) IN ('lingxing-api','lingxing-excel')`;
+const sourceScope = `platform IN ('amazon','shopify') AND JSON_UNQUOTE(JSON_EXTRACT(raw_data,'$.source')) IN ('lingxing-api','lingxing-excel')`;
 const keyOf = row => `${row.platform}:${row.order_no.toLowerCase()}`;
 const shopKey = row => row.shop_name.trim().toLowerCase().replace(/^gr shopify 独立站$/, 'grxplore');
 
-async function replaceSnapshot(db, { range, rows }, apply = false) {
+async function replaceSnapshot(db, { range, rows }, apply = false, { recentOnly = false } = {}) {
   check(JSON.stringify(range) === JSON.stringify(window90()), '批次日期不符，请重新拉取');
+  const scope = recentOnly ? `${sourceScope} AND order_time >= ? AND order_time < ?` : sourceScope;
+  const scopeParams = recentOnly ? [range.start, range.until] : [];
   const counts = { amazon: 0, shopify: 0 };
   const fresh = new Map();
   for (const row of rows) {
@@ -162,7 +164,7 @@ async function replaceSnapshot(db, { range, rows }, apply = false) {
       is_counted,refund_amount,logistics_no,logistics_company,created_at,
       JSON_UNQUOTE(JSON_EXTRACT(raw_data,'$.source')) AS source,
       JSON_EXTRACT(raw_data,'$.excelFinancials') AS excelFinancials
-      FROM orders WHERE ${scope} FOR UPDATE`);
+      FROM orders WHERE ${scope} FOR UPDATE`, scopeParams);
     const shops = new Set(rows.map(row => `${row.platform}:${shopKey(row)}`));
     for (const previous of old) {
       check(previous.shop_name && shops.has(`${previous.platform}:${shopKey(previous)}`), '已有店铺未返回，停止替换');
@@ -195,7 +197,7 @@ async function replaceSnapshot(db, { range, rows }, apply = false) {
     }
     const report = { range, ...counts, old: old.length, applied: apply };
     if (!apply) { await db.rollback(); return report; }
-    const [removed] = await db.query(`DELETE FROM orders WHERE ${scope}`);
+    const [removed] = await db.query(`DELETE FROM orders WHERE ${scope}`, scopeParams);
     check(removed.affectedRows === old.length, '待替换订单数量发生变化');
     for (let i = 0; i < rows.length; i += 100) {
       const batch = rows.slice(i, i + 100).map(row => ({
@@ -205,7 +207,7 @@ async function replaceSnapshot(db, { range, rows }, apply = false) {
       const [inserted] = await db.query('INSERT INTO orders (??) VALUES ?', [columns, batch.map(row => columns.map(c => row[c]))]);
       check(inserted.affectedRows === batch.length && !inserted.warningStatus, '订单写入不完整');
     }
-    const [after] = await db.query(`SELECT platform,order_no,order_time FROM orders WHERE ${scope}`);
+    const [after] = await db.query(`SELECT platform,order_no,order_time FROM orders WHERE ${scope}`, scopeParams);
     check(after.length === rows.length && after.every(row => fresh.get(keyOf(row))?.order_time === row.order_time), '导入后订单核对失败');
     await db.commit();
     return report;
