@@ -106,7 +106,7 @@ function main() {
       }
       status = 'SYNC_VERIFIED';
       console.log(JSON.stringify({ status, range, amazon: applied.amazon, shopify: applied.shopify,
-        localReplaced: localApplied.old, localVerified: localVerified.verified,
+        paid: verified.paid, localReplaced: localApplied.old, localVerified: localVerified.verified,
         replaced: applied.old, changedCurrency: applied.changedCurrency, verified: verified.verified, shopifyCurrencies: verified.shopifyCurrencies }));
     }
   } catch (error) {

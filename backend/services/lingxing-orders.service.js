@@ -39,6 +39,19 @@ function isFullyShipped(platform, order) {
     /^(fulfilled|已发货|已全部发货|全部发货)$/i.test(order.deliveryStatusName?.trim() || '');
 }
 
+// 与订单中心的“已付款”筛选一致。Amazon Unshipped 表示支付已授权，实付仍留空。
+function isPaidAwaitingShipment(platform, order) {
+  if (platform === 'amazon') return order?.order_status === 'Unshipped';
+  return String(order?.platformCode) === '10002' && order.stdOrderStatusName !== '已取消' &&
+    order.paymentStatusName?.trim().toLowerCase() === 'paid' &&
+    order.deliveryStatusName?.trim().toLowerCase() === 'unfulfilled';
+}
+
+function inDailyScope(platform, order, status) {
+  return (status === 'shipped' && isFullyShipped(platform, order)) ||
+    (status === 'paid' && isPaidAwaitingShipment(platform, order));
+}
+
 function normalize(platform, row, range) {
   const amazon = platform === 'amazon';
   const order = amazon ? row : row.order;
@@ -161,7 +174,7 @@ async function loadShopifyPayments(read, rows) {
   }
 }
 
-async function download(read, range = window90(), { shippedOnly = false } = {}) {
+async function download(read, range = window90(), { shippedOnly = false, daily = false } = {}) {
   const rows = [], keys = new Set(), ids = new Set();
   for (const platform of platforms) {
     const amazon = platform === 'amazon';
@@ -174,7 +187,7 @@ async function download(read, range = window90(), { shippedOnly = false } = {}) 
       do {
         const body = amazon ? {
           date_type: 1, start_date: start, end_date: until, offset, length: 2000, sort_desc_by_date_type: 2,
-          ...(shippedOnly ? { order_status: ['Shipped'] } : {}),
+          ...(daily ? { order_status: ['Shipped', 'Unshipped'] } : shippedOnly ? { order_status: ['Shipped'] } : {}),
         } : {
           dateType: 1, startDate: `${start} 00:00:00`, endDate: `${date(Date.parse(until) - DAY)} 23:59:59`,
           platformCodeList: ['10002'], pageNum: page, pageSize: 100, sortField: 'purchaseTime', sortType: 'asc',
@@ -187,8 +200,11 @@ async function download(read, range = window90(), { shippedOnly = false } = {}) 
         check(total === Number(count) && offset + list.length <= total && (list.length || total === 0) &&
           (amazon || result.data.current == null || Number(result.data.current) === page), `${platform} 分页不完整或总数变动`);
         for (const entry of list) {
-          if (shippedOnly && !isFullyShipped(platform, amazon ? entry : entry.order)) continue;
+          const header = amazon ? entry : entry.order;
+          if (daily && !isFullyShipped(platform, header) && !isPaidAwaitingShipment(platform, header)) continue;
+          if (shippedOnly && !isFullyShipped(platform, header)) continue;
           const order = normalize(platform, entry, slice);
+          if (daily && !inDailyScope(platform, header, order.status_code)) continue;
           const key = `${platform}:${order.order_no.toLowerCase()}`;
           const id = amazon ? key : `${platform}:${order.online_order_no}`;
           check(!keys.has(key) && !ids.has(id), `${platform} 重复订单或跨店订单号冲突`);
@@ -201,7 +217,7 @@ async function download(read, range = window90(), { shippedOnly = false } = {}) 
     }
     check(rows.length > before, `${platform} 全部为空，停止替换`);
   }
-  if (shippedOnly) await loadShopifyPayments(read, rows.filter(row => row.platform === 'shopify'));
+  if (daily || shippedOnly) await loadShopifyPayments(read, rows.filter(row => row.platform === 'shopify'));
   return { range, rows };
 }
 
@@ -237,7 +253,7 @@ async function replaceSnapshot(db, { range, rows }, apply = false, { recentOnly 
     const raw = JSON.parse(row.raw_data);
     check(platforms.includes(row.platform) && !fresh.has(keyOf(row)) && row.order_time >= range.start &&
       row.order_time < range.until && raw.source === 'lingxing-api' &&
-      (!recentOnly || isFullyShipped(row.platform, raw.order)), '待导入记录不符合范围');
+      (!recentOnly || inDailyScope(row.platform, raw.order, row.status_code)), '待导入记录不符合范围');
     fresh.set(keyOf(row), row);
     counts[row.platform]++;
   }
@@ -253,7 +269,7 @@ async function replaceSnapshot(db, { range, rows }, apply = false, { recentOnly 
       JSON_UNQUOTE(JSON_EXTRACT(raw_data,'$.source')) AS source,
       JSON_EXTRACT(raw_data,'$.excelFinancials') AS excelFinancials
       FROM orders WHERE ${scope} FOR UPDATE`, scopeParams);
-    // 正式批次只包含已发货订单。批次以外的订单保留，批次内已转为发货的旧单沿用原记录 ID。
+    // 正式批次包括已发货和已付款待发货订单。批次以外的订单保留，批次内已转为发货的旧单沿用原记录 ID。
     const old = recentOnly ? existing.filter(row => fresh.has(keyOf(row))) : existing;
     const shops = new Set(rows.map(row => `${row.platform}:${shopKey(row)}`));
     for (const previous of old) {
@@ -311,6 +327,10 @@ async function replaceSnapshot(db, { range, rows }, apply = false, { recentOnly 
       // 匹配同一批次的业务字段，排除两库各自维护的主键和业绩标记。
       const digest = createHash('sha256');
       for (const row of rows) digest.update(JSON.stringify([row.platform, ...verifiedFields.map(field => row[field])]));
+      report.paid = { amazon: 0, shopify: 0 };
+      for (const row of rows) {
+        if (row.status_code === 'paid') report.paid[row.platform]++;
+      }
       report.orderDigest = digest.digest('hex');
     }
     if (verify) {

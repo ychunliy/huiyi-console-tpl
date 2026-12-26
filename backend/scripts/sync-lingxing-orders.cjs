@@ -22,7 +22,7 @@ async function main() {
   if (verify && (!importBatch || apply)) throw new Error('复核仅支持只读导入');
   if (exportBatch) {
     if (args.length) throw new Error('导出批次只接受文件路径');
-    const batch = await download(createOrderReader(loadConfig()), undefined, { shippedOnly: true });
+    const batch = await download(createOrderReader(loadConfig()), undefined, { daily: true });
     // 领星页面已核实的原币记录仅在同店同单、付款状态和接口金额都相符时使用。
     const evidence = path.join(__dirname, '../lingxing-original-payments.local');
     const records = await readFile(evidence, 'utf8').catch(error => {

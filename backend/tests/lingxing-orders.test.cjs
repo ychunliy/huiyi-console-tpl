@@ -306,3 +306,40 @@ test('写后复核逐单检查金额、币种、状态和时间，识别等笔�
     stored[0] = { ...batch.rows[0] };
   }
 });
+
+test('每日批次同时接收已发货和已付款待发货，排除待付款、取消和部分发货', async () => {
+  const batch = await download((platform, body) => {
+    if (platform === 'payments') {
+      return { data: { total: 1, list: [{ store_id: '21',
+        platform_info: [{ platform_order_name: 'GR1', platform_order_no: '999', platform_code: '10002' }],
+        payment_info: [{ platform_order_no: '999', currency: 'EUR', payment_amount: '7.20' }],
+      }] } };
+    }
+    const result = reading(platform, body);
+    if (platform === 'amazon') {
+      assert.deepEqual(body.order_status, ['Shipped', 'Unshipped']);
+      if (body.offset) result.data[0].order_status = 'Unshipped';
+    } else if (result.data.list.length) {
+      const entry = result.data.list[0];
+      Object.assign(entry.order, { storeId: '21', uniqueOrderNo: '21#999', deliveryStatusName: 'Unfulfilled' });
+      for (const status of [{ paymentStatusName: 'Pending' }, { stdOrderStatusName: '已取消' },
+        { deliveryStatusName: 'Partial fulfilled' }, { paymentStatusName: 'Refunded' }]) {
+        result.data.list.push({ ...entry, order: { ...entry.order, ...status } });
+      }
+      result.data.total = result.data.list.length;
+    }
+    return result;
+  }, undefined, { daily: true });
+  assert.deepEqual(batch.rows.map(row => row.status_code), ['shipped', 'paid', 'paid']);
+  assert.equal(batch.rows[1].paid_amount, null);
+  assert.equal(batch.rows[2].paid_amount, '7.20');
+  const db = { beginTransaction: async () => {}, rollback: async () => {}, async query(sql) {
+    if (sql.includes('information_schema')) return [[{ ENGINE: 'InnoDB' }]];
+    if (sql.includes('GET_LOCK')) return [[{ acquired: 1 }]];
+    if (sql.includes('FOR UPDATE')) return [batch.rows];
+  }};
+  const verify = () => replaceSnapshot(db, batch, false, { recentOnly: true, verify: true });
+  assert.deepEqual((await verify()).paid, { amazon: 1, shopify: 1 });
+  batch.rows[1].status_code = 'shipped';
+  await assert.rejects(verify(), /不符合范围/);
+});
