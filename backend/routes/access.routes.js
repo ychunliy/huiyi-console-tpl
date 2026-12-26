@@ -66,6 +66,7 @@ async function getDirectory(_req, res, next) {
     const { groups, syncedAt } = salesTeams(await readSnapshot(db));
     const company = await readSnapshot(db, 'company');
     const people = company?.members.people || [];
+    await require('../services/employee-accounts').describeAccounts(db, people);
     const members = [...people, ...groups.flatMap(group => group.members)];
     const names = new Set(), duplicates = new Set();
     for (const person of people) {

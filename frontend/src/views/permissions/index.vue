@@ -8,17 +8,18 @@
     <el-tabs v-model="activeTab">
       <el-tab-pane :label='$t("账号管理")' name="accounts">
         <div class="toolbar">
-          <el-input v-model="keyword" :placeholder='$t("搜索用户名、邮箱或手机号")' clearable @keyup.enter="search" @clear="search" />
+          <el-input v-model="keyword" :placeholder='$t("搜索工号、姓名、邮箱或手机号")' clearable @keyup.enter="search" @clear="search" />
           <el-button @click="search">{{ $t("搜索") }}</el-button>
           <SalesTeams mode="permissions" :departments="departments" @create-account="openSalesAccount" />
           <el-button type="primary" @click="openAccount()">{{ $t("新增账号") }}</el-button>
         </div>
         <el-table v-loading="loading" :data="accounts" stripe>
           <el-table-column prop="username" :label='$t("账号")' min-width="130" />
+          <el-table-column :label="$t('初始密码')" width="128"><template #default="{ row }"><PasswordStatus :key="row.id" :account="row" /></template></el-table-column>
           <el-table-column prop="real_name" :label='$t("姓名")' min-width="110" />
           <el-table-column :label='$t("角色")' min-width="130"><template #default="{ row }">{{ roleName(row.role) }}</template></el-table-column>
-          <el-table-column prop="department_name" :label='$t("部门")' min-width="130" />
-          <el-table-column :label='$t("状态")' width="90"><template #default="{ row }"><el-tag :type="row.status === 1 ? 'success' : 'info'">{{ row.status === 1 ? $t("启用") : $t("停用") }}</el-tag></template></el-table-column>
+          <el-table-column prop="department_name" :label='$t("部门")' min-width="130"><template #default="{ row }">{{ row.department_name || row.employee_department || $t('无部门') }}</template></el-table-column>
+          <el-table-column :label='$t("状态")' width="90"><template #default="{ row }"><el-tag v-if="row.employee_active === 0" type="warning">{{ $t('飞书停用') }}</el-tag><el-tag v-else :type="row.status === 1 ? 'success' : 'info'">{{ row.status === 1 ? $t("启用") : $t("停用") }}</el-tag></template></el-table-column>
           <el-table-column prop="last_login" :label='$t("最后登录")' min-width="185"><template #default="{ row }">{{ formatDate(row.last_login) }}</template></el-table-column>
           <el-table-column :label='$t("操作")' min-width="240" fixed="right"><template #default="{ row }">
             <el-button link type="primary" :disabled="otherSuperAdmin(row)" @click="openAccount(row)">{{ $t("编辑 / 重置密码") }}</el-button>
@@ -48,7 +49,7 @@
 
     <el-dialog v-model="accountVisible" :title="accountForm.id ? $t('编辑账号') : $t('新增账号')" width="520px" destroy-on-close>
       <el-form ref="accountFormRef" :model="accountForm" :rules="accountRules" label-position="top">
-        <el-form-item :label='$t("账号")' prop="username"><el-input v-model="accountForm.username" maxlength="50" autocomplete="off" /></el-form-item>
+        <el-form-item :label='$t("账号")' prop="username"><el-input v-model="accountForm.username" :readonly="managed" maxlength="50" autocomplete="off" /></el-form-item>
         <el-form-item :label="accountForm.id ? $t('新密码') : $t('密码')" prop="password"><el-input v-model="accountForm.password" type="password" show-password autocomplete="new-password" :placeholder="accountForm.id ? $t('留空保留原密码') : $t('至少6位')" /></el-form-item>
         <el-form-item :label='$t("姓名")'><el-input v-model="accountForm.real_name" maxlength="50" /></el-form-item>
         <el-form-item :label='$t("邮箱")' prop="email"><el-input v-model="accountForm.email" maxlength="100" /></el-form-item>
@@ -77,6 +78,7 @@ import { t, locale } from '@/i18n';
 
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
+import PasswordStatus from './PasswordStatus.vue'
 import CompanyDirectory from '@/components/CompanyDirectory.vue'
 import SalesTeams from '@/components/SalesTeams.vue'
 import request from '@/utils/request'
@@ -84,11 +86,12 @@ import { accessUser } from '@/utils/access'
 
 interface Module { key: string; label: string }
 interface Role { id: number; name: string; display_name: string; description: string; is_system: number; modules: string[]; user_count: number }
-interface Account { id: number; username: string; real_name?: string; email?: string; role: string; status: number; department_id: number | null; department_name?: string; last_login?: string }
+interface Account { initial_password?: number; employee_active?: number; employee_department?: string; id: number; username: string; real_name?: string; email?: string; role: string; status: number; department_id: number | null; department_name?: string; last_login?: string }
 const activeTab = ref('accounts'), loading = ref(false), saving = ref(false), error = ref('')
 const keyword = ref(''), page = ref(1), total = ref(0)
 const accounts = ref<Account[]>([]), roles = ref<Role[]>([]), modules = ref<Module[]>([])
 const departments = ref<{ id: number; name: string; status: number }[]>([])
+const managed = ref(false)
 const accountVisible = ref(false), roleVisible = ref(false)
 const accountFormRef = ref<FormInstance>(), roleFormRef = ref<FormInstance>()
 const accountForm = reactive({ id: 0, username: '', password: '', real_name: '', email: '', department_id: null as number | null, role: '' })
@@ -103,7 +106,7 @@ const accountRules: FormRules = {
   }, trigger: 'blur' }],
   email: [{ type: 'email', get message() { return t("邮箱格式不正确") }, trigger: 'blur' }],
   role: [{ required: true, get message() { return t("请选择角色") }, trigger: 'change' }],
-  department_id: [{ required: true, get message() { return t("请选择部门") }, trigger: 'change' }]
+  department_id: [{ validator: (_rule, value, done) => done(value || managed.value ? undefined : new Error(t("请选择部门"))), trigger: 'change' }]
 }
 const roleRules: FormRules = {
   name: [{ required: true, pattern: /^[a-z][a-z0-9_]{2,19}$/, get message() { return t("3到20位小写英文、数字或下划线，以字母开头") }, trigger: 'blur' }],
@@ -140,6 +143,7 @@ async function load() {
   finally { loading.value = false }
 }
 function openAccount(row?: Account) {
+  managed.value = row?.initial_password != null
   Object.assign(accountForm, { id: row?.id || 0, username: row?.username || '', password: '', real_name: row?.real_name || '', email: row?.email || '', department_id: row?.department_id || null, role: row?.role || 'user' })
   accountVisible.value = true
 }

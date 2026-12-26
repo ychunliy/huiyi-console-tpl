@@ -1,7 +1,7 @@
 import type { AxiosError } from 'axios'
 
 export function isLoginRequest(url = ''): boolean {
-  return /\/api\/(?:users\/)?login\/?$/.test(url.split(/[?#]/)[0] || '')
+  return /\/api\/(?:(?:users\/)?login|users\/reset-(?:code|account))\/?$/.test(url.split(/[?#]/)[0] || '')
 }
 
 const erpAuthMessages = new Set(['未提供认证令牌', '认证令牌无效或已过期', '未认证'])

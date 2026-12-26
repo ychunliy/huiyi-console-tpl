@@ -28,7 +28,7 @@
           <p v-if="company">{{ filtered.length }} 名成员{{ chosen ? '（含下级部门）' : '（已去重）' }}</p>
         </div>
         <div class="tools">
-          <el-input v-model="query" :disabled="!company" clearable :prefix-icon="Search" :placeholder="$t('搜索姓名或部门')" />
+          <el-input v-model="query" :disabled="!company" clearable :prefix-icon="Search" :placeholder="$t('搜索姓名、工号或部门')" />
           <slot name="actions" />
           <el-button type="primary" :icon="Refresh" :loading="syncing" @click="load(true)">{{ $t('同步飞书') }}</el-button>
         </div>
@@ -46,9 +46,9 @@
           <el-table-column :label="$t('ERP 账号')" min-width="130">
             <template #default="{ row }">
               <span v-if="row.inactive">{{ $t('飞书未激活或冻结') }}</span>
-              <span v-else-if="row.ambiguous || row.sameNameAccount">{{ $t('同名待核对') }}</span>
+              <span v-else-if="row.employeeNo">{{ row.employeeNo }}<small v-if="row.accountIssue" style="display:block;color:#b45309">{{ $t(row.accountIssue) }}</small></span>
               <el-button v-else-if="allowCreate" link type="primary" @click="create(row)">{{ $t('开通账号') }}</el-button>
-              <span v-else>{{ $t('未匹配同名账号') }}</span>
+              <span v-else>{{ $t('缺少工号，请同步飞书') }}</span>
             </template>
           </el-table-column>
         </el-table>
@@ -70,7 +70,7 @@ import { locale, t } from '@/i18n'
 import request from '@/utils/request'
 
 interface Department { name: string; path: string; parent: number }
-interface Person { name: string; departments: number[]; inactive: boolean; ambiguous?: boolean; sameNameAccount: boolean }
+interface Person { employeeNo?: string; accountIssue?: string; name: string; departments: number[]; inactive: boolean; ambiguous?: boolean; sameNameAccount: boolean }
 interface Company { departments: Department[]; people: Person[]; syncedAt: string; salesUpdated: boolean }
 interface TreeNode { id: number; label: string; path: string; count: number; children: TreeNode[] }
 defineProps<{ allowCreate?: boolean }>()
@@ -118,7 +118,7 @@ const nodes = computed(() => {
 const filtered = computed(() => {
   const term = query.value.trim().toLowerCase()
   return people.value.filter(person => (selected.value === null || person.ancestors.has(selected.value)) &&
-    (!term || person.name.toLowerCase().includes(term) || person.departments.some(id => departmentPath(id).toLowerCase().includes(term))))
+    (!term || person.employeeNo?.toLowerCase().includes(term) || person.name.toLowerCase().includes(term) || person.departments.some(id => departmentPath(id).toLowerCase().includes(term))))
 })
 function filterNode(term: string, node: Record<string, any>) { return node.path.toLowerCase().includes(term.trim().toLowerCase()) }
 watch(deptQuery, term => tree.value?.filter(term))
@@ -146,7 +146,9 @@ async function load(sync: boolean) {
     deptQuery.value = ''
     if (sync && company.value) {
       ElMessage.success(`已同步 ${company.value.departments.length} 个部门、${company.value.people.length} 名成员`)
-      if (!company.value.salesUpdated) error.value = t('全员同步成功，销售部门需核对，原销售分组未更改。')
+      const pending = company.value.people.filter(p => !p.inactive && p.accountIssue).length
+      if (pending) error.value = t('有 {p0} 名成员账号待核对，请检查飞书工号及读取权限。', { p0: pending })
+      else if (!company.value.salesUpdated) error.value = t('全员同步成功，销售部门需核对，原销售分组未更改。')
     }
   } catch (e: any) {
     error.value = e.response?.data?.message || t('读取通讯录失败，请稍后重试')

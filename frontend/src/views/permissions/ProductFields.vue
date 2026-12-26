@@ -57,6 +57,7 @@
             </div>
           </header>
           <div v-if="kind === 'account'" class="directory-card">
+            <p v-if="account"><strong>{{ $t('ERP 账号') }}：</strong>{{ account.username }}　<strong>{{ $t('初始密码') }}：</strong><PasswordStatus :key="account.id" :account="account" /></p>
             <p><strong>{{ $t('飞书成员：') }}</strong>{{ binding ? (boundPerson?.name || $t('已不在当前通讯录')) : $t('未绑定') }}</p>
             <p v-if="boundPerson">{{ boundPerson.paths.join('；') }}</p>
             <el-button link type="primary" :disabled="busy || !settings.directory.linkable" @click="showBinding">{{ $t('选择飞书成员') }}</el-button>
@@ -111,6 +112,7 @@ import { computed, onMounted, ref } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { t } from '@/i18n'
+import PasswordStatus from './PasswordStatus.vue'
 import { bindFieldAccount, getFieldSettings, importDirectoryDepartments, saveFieldGroupScope, saveFieldSettings, syncFieldDirectory, type FieldGroup, type FieldGroupScope, type FieldRules, type FieldSettings, type FieldTarget } from '@/api/productFieldAccess'
 import GroupScopeEditor from './GroupScopeEditor.vue'
 
@@ -226,7 +228,7 @@ const targetOptions = computed(() => {
   return settings.value.accounts.map(user => ({
     id: user.id,
     label: [user.real_name && user.real_name !== user.username ? `${user.real_name}（${user.username}）` : user.username,
-      deptPath(user.department_id), user.status === 1 ? '' : t('停用')].filter(Boolean).join(' · '),
+      user.employee_department || deptPath(user.department_id), user.employee_active === 0 ? t('飞书已停用') : user.status === 1 ? '' : t('停用')].filter(Boolean).join(' · '),
     aliases: []
   }))
 })

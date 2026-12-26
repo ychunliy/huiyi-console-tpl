@@ -1,6 +1,7 @@
 import request from '../utils/request'
 
 interface LoginParams {
+  code?: string
   username: string
   password: string
 }

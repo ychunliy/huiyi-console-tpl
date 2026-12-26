@@ -23,7 +23,7 @@ async function list(call, path, params) {
 }
 
 // Only the internal stable reference is retained for confirmed ERP bindings.
-// The raw Feishu ID and contact information are never stored.
+// Keep private message recipients out of the directory snapshot.
 async function fetchDirectory(call) {
   const rows = await list(call, 'departments/0/children', { fetch_child: 'true' });
   if (!rows.length) throw new DirectoryError('未读到部门，请检查飞书通讯录的可访问数据范围。');
@@ -54,11 +54,13 @@ async function fetchDirectory(call) {
       if (status?.is_resigned || status?.is_exited) continue;
       if (!id || typeof user.name !== 'string' || !user.name.trim()) throw new DirectoryError('看不到员工姓名，请开通飞书「获取用户基本信息」并发布。');
       const name = user.name.trim();
+      const employeeNo = String(user.employee_no ?? '').trim();
       if (!people.has(id)) people.set(id, {
-        name, departments: [], inactive: false, memberKey: createHash('sha256').update('feishu-product-member:' + id).digest('hex')
+        name, employeeNo, departments: [], inactive: false, memberKey: createHash('sha256').update('feishu-product-member:' + id).digest('hex')
       });
       const person = people.get(id);
-      if (person.name !== name) throw new DirectoryError('飞书成员资料发生变化，请重新同步。');
+      Object.defineProperty(person, 'recipient', { value: id });
+      if (person.name !== name || person.employeeNo !== employeeNo) throw new DirectoryError('飞书成员资料发生变化，请重新同步。');
       if (status?.is_frozen || status?.is_activated === false) person.inactive = true;
       if (!person.departments.includes(index)) person.departments.push(index);
     }
@@ -105,6 +107,9 @@ async function syncDirectory(db, env = process.env, post = fetch, sleep = wait, 
 
 async function saveDirectory(db, call, companyOnly) {
   const directory = await fetchDirectory(call);
+  if (!companyOnly && directory.people.some(p => p.employeeNo)) {
+    await require('./employee-accounts').provision(db, directory.people);
+  }
   const members = salesMembers(directory);
   directory.salesUpdated = !!members;
   await db.query(`CREATE TABLE IF NOT EXISTS feishu_directory (

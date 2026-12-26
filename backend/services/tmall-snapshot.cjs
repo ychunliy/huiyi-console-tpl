@@ -4,7 +4,7 @@ const sourceSql = "JSON_UNQUOTE(JSON_EXTRACT(raw_data, '$.source'))";
 const sellerSql = "JSON_UNQUOTE(JSON_EXTRACT(raw_data, '$.seller'))";
 const labels = { paid: '买家已付款', shipped: '卖家已发货，等待买家确认' };
 
-async function saveSnapshot(db, { orders, range, asOf }, seller, money) {
+async function saveSnapshot(db, { orders, range, asOf, upsertOnly = false }, seller, money) {
   await db.beginTransaction();
   try {
     const [existing] = await db.query(`SELECT id, order_no, shop_name, status_code, raw_data,
@@ -42,6 +42,11 @@ async function saveSnapshot(db, { orders, range, asOf }, seller, money) {
       else await db.query('INSERT INTO orders SET ?', [{ ...row, platform: 'tmall', shop_name: shop, currency: 'CNY',
         order_no: order.id, online_order_no: order.id, order_time: order.created }]);
       summary[order.status]++;
+    }
+    // A single exported report cannot establish which other orders left the active set.
+    if (upsertOnly) {
+      await db.commit();
+      return summary;
     }
     for (const old of existing) {
       if (old.source !== source || old.seller !== seller || !['paid', 'shipped'].includes(old.status_code) ||

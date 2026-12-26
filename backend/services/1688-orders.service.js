@@ -4,8 +4,7 @@ const { window90 } = require('./lingxing-orders.service');
 const SHOP = '硕为科技 1688';
 const SOURCE = '1688-api';
 const PAGE_SIZE = 50;
-const SYNC_STATUSES = ['waitsellersend', 'waitbuyerreceive', 'send_goods_but_not_fund', 'confirm_goods_but_not_fund', 'success'];
-const EXCLUDED_STATUSES = ['waitbuyerpay', 'cancel'];
+const SYNC_STATUS = 'waitbuyerreceive';
 const states = new Map([
   ['waitbuyerpay', ['等待买家付款', 'pending']],
   ['waitsellersend', ['等待卖家发货', 'paid']],
@@ -98,17 +97,17 @@ async function download(read, range = window90()) {
 }
 
 async function downloadForSync(read, range = window90()) {
-  const batch = await downloadOrders(read, range, true);
+  const batch = await downloadOrders(read, range, SYNC_STATUS);
   return { ...batch, statusFiltered: true };
 }
 
-async function downloadOrders(read, range, statusFiltered) {
+async function downloadOrders(read, range, orderStatus) {
   const rows = [], seen = new Set();
   let seller, total, fetched = 0;
   const dates = { createStartTime: range.start.replaceAll('-', '') + '000000000+0800',
     createEndTime: range.end.replaceAll('-', '') + '235959999+0800' };
   for (let page = 1; total === undefined || fetched < total; page++) {
-    const response = await read({ ...dates, page, pageSize: PAGE_SIZE });
+    const response = await read({ ...dates, page, pageSize: PAGE_SIZE, ...(orderStatus ? { orderStatus } : {}) });
     const size = Number(response?.totalRecord);
     check(response?.success === true && response.totalRecord != null && response.totalRecord !== '' &&
       Number.isSafeInteger(size) && size >= 0, '缺少有效订单总数，停止替换');
@@ -116,13 +115,14 @@ async function downloadOrders(read, range, statusFiltered) {
     check(size === total && Array.isArray(response.result) && response.result.length === Math.min(PAGE_SIZE, total - fetched),
       '分页不完整或总数变动');
     for (const record of response.result) {
+      check(!orderStatus || record?.baseInfo?.status === orderStatus, '接口返回的订单不属于请求的状态');
       const key = sellerKey(record?.baseInfo);
       seller ??= key;
       check(seller === key, '返回多个卖家的订单');
       const row = normalize(record, range);
       check(!seen.has(row.order_no), '重复订单');
       seen.add(row.order_no);
-      if (!statusFiltered || SYNC_STATUSES.includes(record.baseInfo.status)) rows.push(row);
+      rows.push(row);
     }
     fetched += response.result.length;
   }
@@ -141,7 +141,7 @@ async function replaceSnapshot(db, { range, rows, seller, total, statusFiltered 
   const fresh = new Map();
   for (const row of rows) {
     const raw = JSON.parse(row.raw_data);
-    check(!statusFiltered || SYNC_STATUSES.includes(raw.order?.原始状态), '待导入订单不属于此次同步的状态范围');
+    check(!statusFiltered || raw.order?.原始状态 === SYNC_STATUS, '待导入订单不属于此次同步的状态范围');
     check(row.platform === 'alibaba1688' && row.shop_name === SHOP && raw.source === SOURCE && raw.sellerKey === seller &&
       row.order_time >= range.start && row.order_time < range.until && !fresh.has(row.order_no), '待导入订单范围异常');
     fresh.set(row.order_no, { id: null, created_at: new Date(), logistics_no: null, logistics_company: null, ...row });
@@ -173,8 +173,8 @@ async function replaceSnapshot(db, { range, rows, seller, total, statusFiltered 
       if (!next) {
         if (old.order_time && old.order_time < range.start) expired++;
         else {
-          if (statusFiltered && old.order_time >= range.start && old.order_time < range.until &&
-            EXCLUDED_STATUSES.includes(old.previousStatus)) excluded++;
+          // 过滤查询已核对全量分页，窗口内未返回的旧接口单已离开待收货快照。
+          if (statusFiltered && old.order_time >= range.start && old.order_time < range.until) excluded++;
           else {
             const status = /^[a-z_]{1,40}$/.test(old.previousStatus || '') ? old.previousStatus : 'unknown';
             missingByStatus.set(status, (missingByStatus.get(status) || 0) + 1);

@@ -29,24 +29,27 @@ test('卖家列表请求不跟随跳转，不丢失长订单号，报错不泄�
     sent = req;
     return { status: 200, data: '{"success":true,"result":[{"id":1234567890123456789}]}' };
   };
-  const result = await createReader(config)({ page: 1, pageSize: 50, createStartTime: first, createEndTime: last });
+  const result = await createReader(config)({ page: 1, pageSize: 50, createStartTime: first, createEndTime: last,
+    orderStatus: 'waitbuyerreceive' });
   assert.equal(sent.url, 'https://gw.open.1688.com/openapi/param2/1/com.alibaba.trade/alibaba.trade.getSellerOrderList/123');
   assert.equal(sent.maxRedirects, 0);
   assert.equal(sent.method, 'post');
   assert.equal(new URLSearchParams(sent.data).get('createStartTime'), first);
+  assert.equal(new URLSearchParams(sent.data).get('orderStatus'), 'waitbuyerreceive');
   assert.equal(result.result[0].id, '1234567890123456789');
   axios.defaults.adapter = async () => ({ status: 403, data: '{"error_message":"token fake-token"}' });
   await assert.rejects(createReader(config)({}), e => /令牌/.test(e.message) && !e.message.includes(config.token));
 });
 
-test('定时同步核对整页后仅保留待发货及发货后的订单', async () => {
-  const statuses = ['waitbuyerpay', 'waitsellersend', 'waitbuyerreceive', 'send_goods_but_not_fund',
-    'confirm_goods_but_not_fund', 'success', 'cancel'];
-  const batch = await downloadForSync(() => response(...statuses.map((status, i) => record(i + 1, { status }))));
-  assert.equal(batch.total, 5);
+test('定时同步只请求并接受等待买家确认收货的订单', async () => {
+  const batch = await downloadForSync(({ orderStatus }) => {
+    assert.equal(orderStatus, 'waitbuyerreceive');
+    return response(record(1, { status: 'waitbuyerreceive' }));
+  });
+  assert.equal(batch.total, 1);
   assert.equal(batch.statusFiltered, true);
-  assert.deepEqual(batch.rows.map(row => row.status_code), ['paid', 'shipped', 'shipped', 'completed', 'completed']);
-  await assert.rejects(downloadForSync(() => response(record(1, { status: 'waitbuyerpay' }))), /订单为空/);
+  assert.equal(batch.rows[0].order_status, '等待买家确认收货');
+  await assert.rejects(downloadForSync(() => response(record(1, { status: 'send_goods_but_not_fund' }))), /不属于请求的状态/);
   await assert.rejects(downloadForSync(() => response()), /订单为空/);
 });
 
@@ -129,5 +132,10 @@ test('临时表验证手工单去重、跨店保护、过期清理、重跑、�
     fail = true;
     await assert.rejects(replaceSnapshot(isolated, data, true), /模拟失败/);
     assert.deepEqual(await saved(), imported);
+    fail = false;
+    const pendingReceipt = await downloadForSync(() => response(record(3, { status: 'waitbuyerreceive' })));
+    assert.equal((await replaceSnapshot(isolated, pendingReceipt, true)).excluded, 1);
+    assert.deepEqual((await saved()).slice(0, 4), before);
+    assert.equal((await saved()).at(-1).order_no, '3');
   } finally { await db.end(); }
 });

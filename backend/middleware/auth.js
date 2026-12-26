@@ -19,8 +19,11 @@ exports.verifyToken = async (req, res, next) => {
   }
 
   try {
-    const [rows] = await db.query('SELECT id, username, role, department_id, status FROM users WHERE id = ?', [decoded.id]);
-    if (!rows.length || rows[0].status !== 1) {
+    await require('../services/employee-accounts').ensureAccounts(db);
+    const [rows] = await db.query(`SELECT u.id,u.username,u.role,u.department_id,u.status,a.session_version,a.active,a.initial_password
+      FROM users u LEFT JOIN erp_employee_accounts a ON a.user_id=u.id WHERE u.id=?`, [decoded.id]);
+    if (!rows.length || rows[0].status !== 1 || rows[0].active === 0 || (rows[0].initial_password && !decoded.employeeVerified) ||
+        (rows[0].session_version ?? 0) !== (decoded.sessionVersion ?? 0)) {
       return res.status(401).json({ code: 401, message: '认证令牌无效或已过期' });
     }
     const modules = await require('../services/access.service').getModules(rows[0].role);

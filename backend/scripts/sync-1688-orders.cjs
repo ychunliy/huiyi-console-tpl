@@ -1,6 +1,6 @@
 const mysql = require('mysql2/promise');
 const { loadConfig, createReader } = require('../services/1688-client.service');
-const { download, replaceSnapshot } = require('../services/1688-orders.service');
+const { downloadForSync, replaceSnapshot } = require('../services/1688-orders.service');
 
 async function main() {
   const args = process.argv.slice(2);
@@ -11,7 +11,7 @@ async function main() {
       [env.APP_ENV, env.NODE_ENV].some(value => value && !['local', 'development', 'test'].includes(value))) {
     throw new Error('1688：仅允许连接本机开发库');
   }
-  const batch = await download(createReader(loadConfig()));
+  const batch = await downloadForSync(createReader(loadConfig()));
   const db = await mysql.createConnection({ host: env.DB_HOST, port: Number(env.DB_PORT || 3306), user: env.DB_USER,
     password: env.DB_PASSWORD, database: env.DB_NAME, charset: 'utf8mb4', dateStrings: true });
   try {

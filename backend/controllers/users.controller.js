@@ -5,10 +5,24 @@ const { JWT_SECRET, isGlobalAdmin, isDeptAdmin } = require('../middleware/auth')
 
 const SALT_ROUNDS = 10;
 
+async function saveUserFields(updateFields, updateParams, password) {
+  if (password) {
+    // Keep the initial-password indicator and session revocation atomic with the password change.
+    const fields = updateFields.map(field => 'u.' + field).join(', ');
+    await db.query(`UPDATE users u LEFT JOIN erp_employee_accounts a ON a.user_id=u.id
+      SET ${fields}, a.initial_password=?, a.session_version=a.session_version+1, a.code_hash=NULL WHERE u.id=?`,
+      [...updateParams.slice(0, -1), Number(password === '123456'), updateParams.at(-1)]);
+  } else {
+    await db.query(`UPDATE users SET ${updateFields.join(', ')} WHERE id = ?`, updateParams);
+  }
+}
+
 function generateToken(user) {
   return jwt.sign(
     {
       id: user.id,
+      sessionVersion: user.session_version ?? 0,
+      employeeVerified: !!user.initial_password,
       username: user.username,
       role: user.role,
       department_id: user.department_id ?? null
@@ -22,17 +36,18 @@ exports.login = async (req, res) => {
   try {
     const { username, password } = req.body;
 
-    if (!username || !password) {
+    if (typeof username !== 'string' || !username || typeof password !== 'string' || !password) {
       return res.status(400).json({ code: 400, message: '用户名/邮箱和密码不能为空' });
     }
 
-    // 支持用户名或邮箱登录（email 未设唯一约束，可能存在多条匹配）
+    await require('../services/employee-accounts').ensureAccounts(db);
     const [rows] = await db.query(
-      `SELECT u.*, d.name AS department_name
+      `SELECT u.*, a.active AS employee_active, a.initial_password, a.session_version, d.name AS department_name
        FROM users u
        LEFT JOIN departments d ON u.department_id = d.id
-       WHERE u.username = ? OR u.email = ?`,
-      [username, username]
+       LEFT JOIN erp_employee_accounts a ON a.user_id=u.id
+       WHERE u.username = ? OR (a.user_id IS NULL AND u.email = ?) ORDER BY (u.username = ?) DESC`,
+      [username, username, username]
     );
     if (rows.length === 0) {
       return res.status(401).json({ code: 401, message: '用户名/邮箱或密码错误' });
@@ -49,10 +64,17 @@ exports.login = async (req, res) => {
       return res.status(401).json({ code: 401, message: '用户名/邮箱或密码错误' });
     }
 
-    if (user.status === 0) {
+    if (user.status === 0 || user.employee_active === 0) {
       return res.status(403).json({ code: 403, message: '该账号已被禁用' });
     }
 
+    if (user.initial_password || (user.employee_active && password === '123456')) {
+      if (!req.body.code) return res.json({ code: 200, data: { requiresVerification: true, username: user.username } });
+      const { verifyLogin } = require('../services/employee-accounts').resetHandlers(db, JWT_SECRET);
+      if (!await verifyLogin(user, req.body.code)) {
+        return res.status(400).json({ code: 400, message: '登录验证码错误或已失效，请重新获取' });
+      }
+    }
     const token = generateToken(user);
 
     await db.query('UPDATE users SET last_login = NOW() WHERE id = ?', [user.id]);
@@ -158,8 +180,8 @@ exports.getUsers = async (req, res) => {
         conditions.push('u.phone LIKE ?');
         params.push(`%${keyword}%`);
       } else {
-        conditions.push('(u.username LIKE ? OR u.email LIKE ? OR u.phone LIKE ?)');
-        params.push(`%${keyword}%`, `%${keyword}%`, `%${keyword}%`);
+        conditions.push('(u.username LIKE ? OR u.email LIKE ? OR u.phone LIKE ? OR u.real_name LIKE ?)');
+        params.push(`%${keyword}%`, `%${keyword}%`, `%${keyword}%`, `%${keyword}%`);
       }
     }
     if (status) {
@@ -178,9 +200,13 @@ exports.getUsers = async (req, res) => {
               u.role, u.status, u.last_login, u.created_at, u.updated_at
        FROM users u
        LEFT JOIN departments d ON u.department_id = d.id
-       ${whereSql} ORDER BY u.created_at DESC LIMIT ? OFFSET ?`,
+       ${whereSql} ORDER BY u.created_at DESC, u.id DESC LIMIT ? OFFSET ?`,
       [...params, pageSize, offset]
     );
+    if (req.user.role === 'super_admin') {
+      res.set('Cache-Control', 'private, no-store');
+      await require('../services/employee-accounts').accountDetails(db, rows);
+    }
 
     res.status(200).json({
       code: 200,
@@ -304,6 +330,8 @@ exports.updateProfile = async (req, res) => {
     const updateParams = [];
 
     if (username !== undefined) {
+      const [managed] = await db.query('SELECT 1 FROM erp_employee_accounts a JOIN users u ON u.id=a.user_id WHERE u.id=? AND BINARY u.username<>?', [req.params.id ?? req.user.id, username]);
+      if (managed.length) return res.status(409).json({ code: 409, message: '飞书工号请在飞书中修改后同步' });
       const [dup] = await db.query('SELECT id FROM users WHERE username = ? AND id != ?', [username, userId]);
       if (dup.length > 0) {
         return res.status(409).json({ code: 409, message: '用户名已被占用' });
@@ -336,7 +364,7 @@ exports.updateProfile = async (req, res) => {
     updateFields.push('updated_at = NOW()');
     updateParams.push(userId);
 
-    await db.query(`UPDATE users SET ${updateFields.join(', ')} WHERE id = ?`, updateParams);
+    await saveUserFields(updateFields, updateParams, password);
 
     const [updated] = await db.query(
       'SELECT id, username, email, phone, real_name, role, status FROM users WHERE id = ?',
@@ -396,6 +424,8 @@ exports.updateUser = async (req, res) => {
     const updateParams = [];
 
     if (username !== undefined) {
+      const [managed] = await db.query('SELECT 1 FROM erp_employee_accounts a JOIN users u ON u.id=a.user_id WHERE u.id=? AND BINARY u.username<>?', [req.params.id ?? req.user.id, username]);
+      if (managed.length) return res.status(409).json({ code: 409, message: '飞书工号请在飞书中修改后同步' });
       const [dup] = await db.query('SELECT id FROM users WHERE username = ? AND id != ?', [username, id]);
       if (dup.length > 0) {
         return res.status(409).json({ code: 409, message: '用户名已被占用' });
@@ -457,7 +487,7 @@ exports.updateUser = async (req, res) => {
     updateFields.push('updated_at = NOW()');
     updateParams.push(id);
 
-    await db.query(`UPDATE users SET ${updateFields.join(', ')} WHERE id = ?`, updateParams);
+    await saveUserFields(updateFields, updateParams, password);
 
     res.status(200).json({ code: 200, message: '用户更新成功' });
   } catch (error) {

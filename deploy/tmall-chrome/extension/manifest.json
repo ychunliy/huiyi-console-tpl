@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "天猫订单自动同步助手",
-  "version": "1.0.9",
+  "version": "1.0.19",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvof/Fel4CaVMspmSdFeunmkGIH/Dq0+6lPBaNi1tMpq3k2E8aZgSfRrK54XqwQLWHqbdbK5XvofjaJC87MWeILt6KqhlMktTHjQZ3sw+i+IoXlieccodyUWjnQ2iQuM1dRR8qL8pD9dHxB5IWca2w29/5YhWRzCK593JDmTAdCYeFPyzdILZ9rAmghBsHe7wV1bC9lH49VoIfL1dfke4NCRg3FOOY4V7vNQXVOJPqKEcwwRcHEV9YZfMqt/iLnyi5zlgk35y0MRRZ5SR/B9oWiNGm3vaEieh4Ef/21ge2k1gsmnWMyW1BUcEvM1G4fq+Ek0naZMkJDpfWglSpAqokwIDAQAB",
   "permissions": ["alarms", "storage", "scripting", "downloads", "nativeMessaging"],
   "host_permissions": ["https://myseller.taobao.com/*", "https://trade.taobao.com/*", "https://seller.taobao.com/*"],

@@ -1,10 +1,12 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const { createRequire } = require('node:module');
 const { setTimeout: sleep } = require('node:timers/promises');
 const { loadConfig, listOrdersForWindow, rolling90Windows } = require('../services/jushuitan-client.service.cjs');
 const { SHOPS, normalizeShop, writeSnapshot } = require('../services/jushuitan-local-orders.service.cjs');
 
 const backend = path.resolve(__dirname, '..');
+const productionBackend = '/www/wwwroot/console-tpl/backend';
 
 function credentials(target, now) {
   const dir = target === 'local' ? path.join(process.env.LOCALAPPDATA || '', 'HuiyiERP') : '/etc/huiyi-jushuitan';
@@ -32,7 +34,7 @@ function databaseConfig(target) {
   else if ([process.env.APP_ENV, process.env.NODE_ENV].some(v => v && !['local', 'development', 'test'].includes(v))) {
     throw new Error('聚水潭同步：本地同步不能在其他环境执行。');
   }
-  require('../config/load-env');
+  require(path.join(online ? productionBackend : backend, 'config', 'load-env'));
   const env = process.env;
   const expected = online ? 'console-backend' : 'huiyi_test';
   if (env.DB_NAME !== expected || (!online && !['127.0.0.1', 'localhost'].includes(env.DB_HOST))
@@ -59,9 +61,10 @@ async function main([target, mode = 'check', ...extra]) {
   for (const shop of SHOPS) {
     const orders = [];
     for (const { start, end } of windows) {
-      await sleep(400);
+      await sleep(1_150);
       try {
-        for (const row of await listOrdersForWindow(auth, shop.shopId, start, end, { anchorNow, includeToday: true })) {
+        const options = { anchorNow, includeToday: true, pageDelayMs: 1_150, retryCode200: true };
+        for (const row of await listOrdersForWindow(auth, shop.shopId, start, end, options)) {
           orders.push(row);
         }
       } catch (error) {
@@ -71,7 +74,8 @@ async function main([target, mode = 'check', ...extra]) {
     batches.set(shop.platform, normalizeShop(orders, shop, range));
     console.log(JSON.stringify({ event: 'JST_SHOP_FETCHED', platform: shop.platform, orders: orders.length }));
   }
-  const db = await require('mysql2/promise').createConnection(dbConfig);
+  const runtimeRequire = target === 'production' ? createRequire(path.join(productionBackend, 'package.json')) : require;
+  const db = await runtimeRequire('mysql2/promise').createConnection(dbConfig);
   let report;
   try {
     report = await writeSnapshot(db, batches, range, { target, apply: mode === 'apply' });

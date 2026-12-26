@@ -134,6 +134,7 @@ async function listProfiles(db) {
     groupSettings(db),
     readGroupProfiles(db)
   ]);
+  await require('./employee-accounts').accountDetails(db, accounts);
   return {
     departments, accounts, baseline, directory,
     fields: keys.map(key => ({ key, label: fields[key].header.replace(/\n/g, ' ') })),

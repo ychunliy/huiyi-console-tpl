@@ -28,9 +28,10 @@ function errorReason(status, payload) {
 function createReader({ key, secret, token }) {
   const path = `param2/1/com.alibaba.trade/alibaba.trade.getSellerOrderList/${key}`;
   let next = 0;
-  return async ({ createStartTime, createEndTime, page, pageSize }) => {
+  return async ({ createStartTime, createEndTime, page, pageSize, orderStatus }) => {
     if (Date.now() < next) await delay(next - Date.now());
     const args = { access_token: token, createStartTime, createEndTime, page, pageSize };
+    if (orderStatus) args.orderStatus = orderStatus;
     const message = path + Object.keys(args).sort().map(k => k + args[k]).join('');
     args._aop_signature = createHmac('sha1', secret).update(message).digest('hex').toUpperCase();
     next = Date.now() + 650;

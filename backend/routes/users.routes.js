@@ -5,6 +5,9 @@ const { verifyToken, requireRole } = require('../middleware/auth');
 
 // 登录（无需鉴权）
 router.post('/login', userController.login);
+const recovery = require('../services/employee-accounts').resetHandlers(require('../config/db'), require('../middleware/auth').JWT_SECRET);
+router.post('/reset-code', recovery.send);
+router.post('/reset-account', recovery.reset);
 
 // --- 以下接口需要登录鉴权 ---
 

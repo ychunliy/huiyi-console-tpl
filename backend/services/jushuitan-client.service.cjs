@@ -81,9 +81,11 @@ async function queryPage(config, { url, label, biz, fetchImpl, now }) {
     throw new Error(`聚水潭 140：${label}查询参数未通过校验（第 ${biz.page_index} 页）${parameterErrorHint(result)}。`);
   }
   if (code !== '0') {
-    throw new Error(/^-?[0-9]{1,8}$/.test(code)
+    const error = new Error(/^-?[0-9]{1,8}$/.test(code)
       ? `聚水潭${label}接口返回错误码 ${code}。`
       : `聚水潭${label}接口返回格式异常。`);
+    error.upstreamCode = code;
+    throw error;
   }
   return result.data;
 }
@@ -177,6 +179,7 @@ function rolling90Windows(now) {
 
 async function listOrdersForWindow(config, shopId, start, end, {
   fetchImpl = globalThis.fetch, now = Date.now, delay = sleep, anchorNow = now(), includeToday = false,
+  pageDelayMs = 350, retryCode200 = false,
 } = {}) {
   const localNow = new Date(anchorNow + 8 * 3_600_000).toISOString();
   const today = beijingDayStart(anchorNow);
@@ -191,14 +194,24 @@ async function listOrdersForWindow(config, shopId, start, end, {
   let expected;
   const datePattern = /^(\d{4}-\d{2}-\d{2})[ T](?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:\+08:00)?$/;
   for (let page = 1; page <= 100; page++) {
-    if (page > 1) await delay(350);
-    const data = await queryPage(config, {
+    if (page > 1) await delay(pageDelayMs);
+    const request = {
       url: ORDERS_URL, label: '订单', fetchImpl, now,
       biz: {
         page_index: page, page_size: 50, shop_id: shopId, date_type: 2, is_get_total: true,
         modified_begin: `${start} 00:00:00`, modified_end: `${end} ${endTime}`,
       },
-    });
+    };
+    let data;
+    for (const backoff of [3_000, 9_000, 24_000, 0]) {
+      try {
+        data = await queryPage(config, request);
+        break;
+      } catch (error) {
+        if (!retryCode200 || error.upstreamCode !== '200' || !backoff) throw error;
+        await delay(backoff);
+      }
+    }
     const total = data?.data_count;
     const rows = data?.orders ?? (total === 0 ? [] : null);
     if (String(data?.page_index) !== String(page) || typeof data?.has_next !== 'boolean'

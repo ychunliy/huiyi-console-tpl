@@ -18,7 +18,7 @@
       <div class="login-right">
         <div class="right-content">
           <h3 class="right-title">{{ $t("欢迎登录") }}</h3>
-          <p class="right-subtitle">{{ $t("请使用您的账号登录管理系统") }}</p>
+          <p class="right-subtitle">{{ $t("员工请使用飞书工号登录") }}</p>
           <el-alert v-if="route.query.reason === 'expired'" :title='$t("登录已失效，请重新登录")' type="warning" :closable="false" show-icon style="margin-bottom: 18px" />
           <el-form
             ref="formRef"
@@ -29,8 +29,8 @@
           >
             <el-form-item prop="username">
               <el-input
-                v-model="loginForm.username"
-                :placeholder='$t("请输入用户名或邮箱")'
+                v-model.trim="loginForm.username"
+                :placeholder='$t("请输入飞书工号、用户名或邮箱")'
                 :prefix-icon="User"
                 size="large"
               />
@@ -57,6 +57,21 @@
               </el-button>
             </el-form-item>
           </el-form>
+          <el-button link type="primary" @click="openReset()">{{ $t('重置账号') }}</el-button>
+          <el-dialog v-model="visible" :title="verifying ? $t('飞书登录验证') : $t('重置账号')" width="min(420px, 92vw)" append-to-body :close-on-click-modal="false" @closed="clearReset">
+            <p style="margin:0 0 16px">{{ $t('验证码将发到本人飞书，有效期 5 分钟。未收到请联系管理员。') }}</p>
+            <el-form label-position="top" @submit.prevent="confirmReset">
+              <el-form-item :label="$t('飞书工号')"><el-input v-model.trim="reset.username" :readonly="verifying" maxlength="50" /></el-form-item>
+              <el-form-item :label="$t('飞书验证码')">
+                <el-input v-model.trim="reset.code" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+                  <template #append><el-button :loading="sending" :disabled="!!seconds || !reset.username" @click="sendCode">{{ seconds ? seconds + 's' : $t('获取验证码') }}</el-button></template>
+                </el-input>
+              </el-form-item>
+              <el-form-item v-if="!verifying" :label="$t('新密码')"><el-input v-model="reset.password" type="password" show-password autocomplete="new-password" :placeholder="$t('至少 8 位')" /></el-form-item>
+              <el-form-item v-if="!verifying" :label="$t('确认新密码')"><el-input v-model="repeat" type="password" show-password autocomplete="new-password" /></el-form-item>
+              <el-button type="primary" native-type="submit" :loading="saving || isLoading" style="width:100%">{{ verifying ? $t('验证并登录') : $t('确认重置') }}</el-button>
+            </el-form>
+          </el-dialog>
         </div>
       </div>
     </div>
@@ -66,7 +81,8 @@
 <script setup lang="ts">
 import { t } from '@/i18n';
 
-import { ref, reactive } from 'vue'
+import request from '../../utils/request'
+import { ref, reactive, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { User, Lock } from '@element-plus/icons-vue'
@@ -82,9 +98,51 @@ const loginForm = reactive({
   password: ''
 })
 
+const visible = ref(false), verifying = ref(false), sending = ref(false), saving = ref(false)
+const reset = reactive({ username: '', code: '', password: '' })
+const repeat = ref(''), seconds = ref(0)
+let timer: number | undefined
+onUnmounted(() => window.clearInterval(timer))
+function clearReset() {
+  reset.code = reset.password = repeat.value = ''
+}
+function openReset(username?: string) {
+  clearReset()
+  verifying.value = !!username
+  reset.username = username || loginForm.username
+  if (!username) loginForm.password = ''
+  visible.value = true
+}
+async function sendCode() {
+  if (sending.value || seconds.value) return
+  sending.value = true
+  try {
+    const { data } = await request.post('/api/users/reset-code', { username: reset.username, purpose: verifying.value ? 'login' : 'reset' }, { timeout: 35000 })
+    ElMessage.info(data.message)
+    seconds.value = 60
+    timer = window.setInterval(() => { if (--seconds.value <= 0) window.clearInterval(timer) }, 1000)
+  } catch { ElMessage.error(t('验证码发送失败，请稍后重试')) }
+  finally { sending.value = false }
+}
+async function confirmReset() {
+  if (saving.value) return
+  if (!reset.username || !/^\d{6}$/.test(reset.code)) return ElMessage.warning(t('请输入工号和六位验证码'))
+  if (verifying.value) return handleLogin()
+  if (reset.password.trim().length < 8) return ElMessage.warning(t('新密码至少 8 位'))
+  if (reset.password !== repeat.value) return ElMessage.warning(t('两次输入的密码不一致'))
+  saving.value = true
+  try {
+    await request.post('/api/users/reset-account', reset)
+    loginForm.username = reset.username
+    visible.value = false
+    ElMessage.success(t('密码已重置，请使用新密码登录'))
+  } catch (e: any) { ElMessage.error(e.response?.data?.message || t('重置失败，请稍后重试')) }
+  finally { saving.value = false }
+}
+
 const loginRules = {
   username: [
-    { required: true, get message() { return t("请输入用户名或邮箱") }, trigger: 'blur' }
+    { required: true, get message() { return t("请输入飞书工号、用户名或邮箱") }, trigger: 'blur' }
   ],
   password: [
     { required: true, get message() { return t("请输入密码") }, trigger: 'blur' }
@@ -92,7 +150,7 @@ const loginRules = {
 }
 
 const handleLogin = async () => {
-  if (!formRef.value) return
+  if (!formRef.value || isLoading.value) return
 
   try {
     await formRef.value.validate()
@@ -102,8 +160,11 @@ const handleLogin = async () => {
 
   isLoading.value = true
   try {
-    const res = await login(loginForm)
+    const code = visible.value && verifying.value ? reset.code : undefined
+    const res = await login({ ...loginForm, code })
     if (res.data && res.data.code === 200 && res.data.data) {
+      if (res.data.data.requiresVerification) return openReset(res.data.data.username)
+      visible.value = false
       const { token, user } = res.data.data
       localStorage.setItem('token', token)
       const userInfo = {
@@ -122,13 +183,16 @@ const handleLogin = async () => {
       ElMessage.error(res.data?.message || t("登录失败，用户名/邮箱或密码错误"))
     }
   } catch (error: any) {
-    console.error('登录请求出错：', error)
     if (error.code === 'ERR_NETWORK') {
       ElMessage.error(t("网络连接失败，请检查后端服务是否启动"))
     } else if (error.response) {
       const status = error.response.status
-      if (status === 401) {
+      if (status === 400) {
+        ElMessage.error(error.response.data?.message || t('验证码错误'))
+      } else if (status === 401) {
         ElMessage.error(t("用户名/邮箱或密码错误"))
+      } else if (status === 403) {
+        ElMessage.error(error.response.data?.message || t('该账号已被禁用'))
       } else if (status === 404) {
         ElMessage.error(t("登录接口不存在，请检查后端配置"))
       } else {

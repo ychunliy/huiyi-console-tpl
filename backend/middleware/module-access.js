@@ -3,7 +3,7 @@ const { moduleForRequest } = require('../services/access.service');
 
 module.exports = (req, res, next) => {
   const path = req.path.replace(/\/+$/, '');
-  if ((req.method === 'POST' && ['/login', '/users/login'].includes(path)) ||
+  if ((req.method === 'POST' && ['/login', '/users/login', '/users/reset-code', '/users/reset-account'].includes(path)) ||
       (req.method === 'GET' && ['/health', '/douyin/oauth/callback'].includes(path))) return next();
   verifyToken(req, res, () => {
     const required = moduleForRequest(req.path, req.method);

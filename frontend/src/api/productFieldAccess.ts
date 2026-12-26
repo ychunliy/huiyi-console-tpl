@@ -35,7 +35,7 @@ export interface FieldGroup {
 export interface FieldSettings {
   fields: { key: string; label: string }[]
   departments: { id: number; name: string; parent_id: number | null }[]
-  accounts: { id: number; username: string; real_name: string | null; department_id: number | null; status: number }[]
+  accounts: { id: number; username: string; initial_password?: number; employee_active?: number; employee_department?: string; real_name: string | null; department_id: number | null; status: number }[]
   profiles: FieldProfile[]
   baseline: FieldRules
   directory: {

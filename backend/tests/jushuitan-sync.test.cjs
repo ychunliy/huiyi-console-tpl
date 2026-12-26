@@ -25,6 +25,27 @@ test('the 90-day window includes orders placed this morning but not after the ru
   await assert.rejects(query(order(SHOPS[0], 1, 'WaitConfirm', '2026-12-26 08:31:00')), /日期内/);
 });
 
+test('retries a temporary error without skipping a page; persistent errors still abort', async () => {
+  const delays = [];
+  let attempts = 0;
+  const preflight = (recover) => listOrdersForWindow({ appKey: 'fake', appSecret: 'fake', accessToken: 'fake' },
+    SHOPS[0].shopId, range.end, range.end, {
+      anchorNow, includeToday: true, retryCode200: true, delay: async ms => delays.push(ms),
+      fetchImpl: async (_url, request) => {
+        assert.equal(JSON.parse(request.body.get('biz')).page_index, 1);
+        attempts++;
+        return { ok: true, json: async () => recover && attempts === 2
+          ? { code: 0, data: { orders: [order(SHOPS[0], 1, 'Sent')], page_index: 1, data_count: 1, has_next: false } }
+          : { code: 200 } };
+      },
+    });
+  assert.equal((await preflight(true)).length, 1);
+  assert.deepEqual(delays, [3000]);
+  delays.length = 0;
+  await assert.rejects(preflight(false), /错误码 200/);
+  assert.deepEqual(delays, [3000, 9000, 24000]);
+});
+
 function fixture() {
   const batches = new Map(SHOPS.map(shop => [shop.platform, normalizeShop([
     order(shop, 1, 'WaitConfirm'), order(shop, 2, 'Sent'), order(shop, 3, 'Cancelled'),

@@ -15,7 +15,7 @@ async function parseReport(buffer, status, count, range, orders) {
   for (const row of rows) {
     check(typeof row.订单编号 === 'string' && /^\d{10,32}$/.test(row.订单编号.trim()), '订单编号格式异常');
     check(row.店铺名称?.trim().toLowerCase() === 'gr旗舰店', '店铺不符');
-    check(labels[status].includes(row.订单状态), '订单状态不符');
+    check(labels[status].includes(row.订单状态?.replaceAll(',', '，')), '订单状态不符');
     check(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(row.订单创建时间) && row.订单创建时间 >= range.start && row.订单创建时间 < range.until, '创建时间不符');
     amountCents(row.买家实付金额);
     if (row.退款金额) amountCents(row.退款金额);

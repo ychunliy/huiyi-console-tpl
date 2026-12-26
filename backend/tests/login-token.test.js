@@ -14,6 +14,7 @@ test('ERP 登录签发的凭证有效期为 3 天，使用现有认证密钥', a
     exports: controller,
     console,
     require(name) {
+      if (name === '../services/employee-accounts') return { ensureAccounts: async () => {} };
       if (name === '../config/db') return { async query(sql) { return sql.startsWith('SELECT') ? [[user]] : [{}]; } };
       if (name === 'bcryptjs') return { compare: async () => true };
       if (name === 'jsonwebtoken') return jwt;

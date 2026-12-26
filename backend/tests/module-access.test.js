@@ -31,7 +31,7 @@ test('撤回权限与停用账号会对原有 JWT 立即生效，忽略令牌中
   const user = { id: 8, username: 'Material', role: 'material_admin', department_id: null, status: 1 };
   let modules = ['materials', 'h5_accounts'];
   const auth = load('middleware/auth.js', {
-    jsonwebtoken: jwt, '../config/db': { query: async () => [[{ ...user }]] },
+    '../services/employee-accounts': { ensureAccounts: async () => {} }, jsonwebtoken: jwt, '../config/db': { query: async () => [[{ ...user }]] },
     '../services/access.service': { getModules: async () => modules }
   });
   const token = jwt.sign({ id: user.id, role: 'super_admin' }, secret);
