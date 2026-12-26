@@ -8,6 +8,7 @@ const { COLUMNS } = require('../services/b2b-excel.service');
 const { mapSalesLine } = require('../services/u9-sales-line.service');
 
 const { downloadMemos, attachMemos } = require('../services/u9-memo.service');
+const { exportPaidShipped } = require('../services/u9-paid-shipped.service');
 const assert = require('node:assert/strict');
 
 function mappingGaps(orders) {
@@ -26,19 +27,29 @@ function mappingGaps(orders) {
 }
 
 async function main() {
+  const mode = process.argv[2];
+  const exportOnly = mode === '--paid-shipped-only';
+  const mergePaidShipped = mode === '--sync-paid-shipped';
+  assert.ok(process.argv.length === 2 || (process.argv.length === 3 && (exportOnly || mergePaidShipped)), 'Unexpected snapshot arguments');
   const output = path.resolve(__dirname, '../u9-diagnostics.local', 'run-' + new Date().toISOString().replace(/[:.]/g, '-'));
   fs.mkdirSync(output, { recursive: true });
   try {
     const client = createU9Client();
     assert.equal(client.organization, '110');
     const now = new Date();
-    const memos = await downloadMemos(client, dateWindow(now));
+    const memos = exportOnly ? undefined : await downloadMemos(client, dateWindow(now));
     const result = await downloadSnapshot(client, { now, onProgress: progress => console.log(JSON.stringify(progress)) });
-    assert.deepEqual(await downloadMemos(client, result.window), memos, '下载期间备注有变动');
-    attachMemos(result.orders, memos);
-    fs.writeFileSync(path.join(output, 'orders.json'), JSON.stringify(result.orders));
+    if (!exportOnly) {
+      assert.deepEqual(await downloadMemos(client, result.window), memos, '下载期间备注有变动');
+      attachMemos(result.orders, memos);
+    }
+    const { summary: paidShipped, matchedOrders } = exportPaidShipped(result.orders, result.window, output);
+    const orders = mergePaidShipped ? matchedOrders : result.orders;
+    if (!exportOnly) fs.writeFileSync(path.join(output, 'orders.json'), JSON.stringify(orders));
     const report = { time: new Date().toISOString(), organization: result.organization, window: result.window, ...result.report,
-      batchDigest: digest(result.orders), unmappedLineCounts: mappingGaps(result.orders) };
+      ...(mergePaidShipped && { mergePaidShipped, sourceOrders: orders.length,
+        sourceLines: orders.reduce((count, order) => count + order.SOLines.length, 0) }),
+      ...(!exportOnly && { batchDigest: digest(orders), unmappedLineCounts: mappingGaps(orders) }), paidShipped };
     fs.writeFileSync(path.join(output, 'report.json'), JSON.stringify(report, null, 2));
     console.log(JSON.stringify({ ...report, output }));
   } catch (error) {

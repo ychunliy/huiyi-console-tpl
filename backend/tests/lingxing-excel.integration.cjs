@@ -117,8 +117,10 @@ async function main() {
     const listResponse = await fetch('http://127.0.0.1:3001/api/orders?page=1&pageSize=10', { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(5000) });
     assert.equal(listResponse.status, 200);
     const list = await listResponse.json();
-    assert.equal(list.data.total, before.length + first.inserted);
     const [final] = await connection.query('SELECT * FROM orders ORDER BY id');
+    assert.equal(final.length, before.length + first.inserted);
+    assert.equal(list.data.total, final.filter(row => row.status_code === 'shipped').length);
+    assert.ok(list.data.list.every(row => row.status_code === 'shipped'));
     checkRefreshed(final);
     assert.deepEqual(final.filter(row => row.platform !== 'shopify'), before.filter(row => row.platform !== 'shopify'));
     for (const old of matching) {
@@ -126,7 +128,7 @@ async function main() {
       for (const field of financialFields) assert.deepEqual(current[field], expectedFinancial(old, field));
     }
     const [[sample]] = await connection.query('SELECT order_no,total_amount,paid_amount,currency FROM orders WHERE platform=? AND order_no=?', ['shopify', 'GR1674']);
-    console.log(JSON.stringify({ firstImport: { inserted: first.inserted, updated: first.updated, unchanged: first.unchanged, financialFilled: first.financialFilled }, repeatedImport: { unchanged: second.unchanged }, totalOrders: list.data.total, latestOrder: list.data.list[0].order_no, sample }));
+    console.log(JSON.stringify({ firstImport: { inserted: first.inserted, updated: first.updated, unchanged: first.unchanged, financialFilled: first.financialFilled }, repeatedImport: { unchanged: second.unchanged }, totalOrders: list.data.total, latestOrder: list.data.list[0]?.order_no ?? null, sample }));
   } finally {
     if (server) server.kill();
     await connection.end();

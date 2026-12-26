@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const axios = require('axios');
 const { createReader } = require('../services/1688-client.service');
 const { window90 } = require('../services/lingxing-orders.service');
-const { download, replaceSnapshot } = require('../services/1688-orders.service');
+const { download, downloadForSync, replaceSnapshot } = require('../services/1688-orders.service');
 
 const range = window90();
 const first = range.start.replaceAll('-', '') + '000000000+0800';
@@ -37,6 +37,17 @@ test('卖家列表请求不跟随跳转，不丢失长订单号，报错不泄�
   assert.equal(result.result[0].id, '1234567890123456789');
   axios.defaults.adapter = async () => ({ status: 403, data: '{"error_message":"token fake-token"}' });
   await assert.rejects(createReader(config)({}), e => /令牌/.test(e.message) && !e.message.includes(config.token));
+});
+
+test('定时同步核对整页后仅保留待发货及发货后的订单', async () => {
+  const statuses = ['waitbuyerpay', 'waitsellersend', 'waitbuyerreceive', 'send_goods_but_not_fund',
+    'confirm_goods_but_not_fund', 'success', 'cancel'];
+  const batch = await downloadForSync(() => response(...statuses.map((status, i) => record(i + 1, { status }))));
+  assert.equal(batch.total, 5);
+  assert.equal(batch.statusFiltered, true);
+  assert.deepEqual(batch.rows.map(row => row.status_code), ['paid', 'shipped', 'shipped', 'completed', 'completed']);
+  await assert.rejects(downloadForSync(() => response(record(1, { status: 'waitbuyerpay' }))), /订单为空/);
+  await assert.rejects(downloadForSync(() => response()), /订单为空/);
 });
 
 test('含今天的北京时间90天，含首尾毫秒，按订单而非商品行计价', async () => {

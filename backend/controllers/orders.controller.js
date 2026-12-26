@@ -1,4 +1,5 @@
 const db = require('../config/db');
+const { SHIPPED_SQL, PAID_SQL } = require('../services/cend-order-status.service');
 
 // 订单中心控制器 - 数据由 import-orders.js 定时导入，此处仅提供查询
 
@@ -11,7 +12,15 @@ const LIST_FIELDS = [
   'total_amount', 'paid_amount', 'freight_amount', 'discount_amount', 'refund_amount',
   'order_status', 'status_code', 'is_counted',
   'logistics_no', 'logistics_company', 'remark', 'sync_date'
-].map((f) => (f === 'sync_date' ? 'DATE_FORMAT(sync_date, "%Y-%m-%d") AS sync_date' : f));
+].map((f) => {
+  if (f === 'sync_date') return 'DATE_FORMAT(sync_date, "%Y-%m-%d") AS sync_date';
+  if (f === 'refund_amount') return `CASE WHEN JSON_UNQUOTE(JSON_EXTRACT(raw_data, '$.source')) = 'tmall-api'
+    AND JSON_UNQUOTE(JSON_EXTRACT(raw_data, '$.refundKnown')) = 'false' THEN NULL ELSE refund_amount END AS refund_amount`;
+  return f;
+});
+// Historic Amazon rows stored the order total as paid_amount even before shipment.
+const hideAuthorizedAmount = row => row.platform === 'amazon' && row.status_code === 'paid'
+  ? { ...row, paid_amount: null } : row;
 
 exports.getOrders = async (req, res) => {
   try {
@@ -20,7 +29,8 @@ exports.getOrders = async (req, res) => {
     const offset = (page - 1) * pageSize;
     const { keyword, platform, statusCode, isCounted, startDate, endDate } = req.query;
 
-    const conditions = [];
+    // 默认仍是已发货；已付款必须符合指定来源和原始状态。
+    const conditions = [statusCode === 'paid' ? PAID_SQL : SHIPPED_SQL];
     const params = [];
 
     if (keyword) {
@@ -32,7 +42,7 @@ exports.getOrders = async (req, res) => {
       conditions.push('platform = ?');
       params.push(platform);
     }
-    if (statusCode) {
+    if (statusCode && statusCode !== 'paid') {
       conditions.push('status_code = ?');
       params.push(statusCode);
     }
@@ -49,7 +59,7 @@ exports.getOrders = async (req, res) => {
       params.push(`${endDate} 23:59:59`);
     }
 
-    const whereSql = conditions.length > 0 ? 'WHERE ' + conditions.join(' AND ') : '';
+    const whereSql = 'WHERE ' + conditions.join(' AND ');
 
     const [[{ total }]] = await db.query(`SELECT COUNT(*) AS total FROM orders ${whereSql}`, params);
     const [rows] = await db.query(
@@ -60,7 +70,7 @@ exports.getOrders = async (req, res) => {
     res.status(200).json({
       code: 200,
       message: '获取订单列表成功',
-      data: { list: rows, total, page, pageSize }
+      data: { list: rows.map(hideAuthorizedAmount), total, page, pageSize }
     });
   } catch (error) {
     console.error('获取订单列表失败：', error);
@@ -74,14 +84,17 @@ exports.getOrderById = async (req, res) => {
     if (!id) {
       return res.status(400).json({ code: 400, message: '缺少订单ID' });
     }
-    const [rows] = await db.query('SELECT * FROM orders WHERE id = ?', [id]);
+    const [rows] = await db.query(`SELECT * FROM orders WHERE id = ? AND (${SHIPPED_SQL} OR ${PAID_SQL})`, [id]);
     if (rows.length === 0) {
       return res.status(404).json({ code: 404, message: '未找到该订单' });
     }
+    const order = rows[0];
+    const detail = order.raw_data?.source === 'tmall-api' && order.raw_data.refundKnown === false
+      ? { ...order, refund_amount: null } : order;
     res.status(200).json({
       code: 200,
       message: '获取订单详情成功',
-      data: rows[0]
+      data: hideAuthorizedAmount(detail)
     });
   } catch (error) {
     console.error('获取订单详情失败：', error);

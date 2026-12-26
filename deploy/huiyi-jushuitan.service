@@ -1,0 +1,16 @@
+[Unit]
+Description=Huiyi ERP Jushuitan JD and Douyin order sync
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=www
+Group=www
+WorkingDirectory=/www/wwwroot/console-tpl/backend
+ExecStart=/www/server/nodejs/v24.23.0/bin/node scripts/sync-jushuitan-orders.cjs production apply
+TimeoutStartSec=40min
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full

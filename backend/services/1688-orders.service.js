@@ -4,6 +4,8 @@ const { window90 } = require('./lingxing-orders.service');
 const SHOP = '硕为科技 1688';
 const SOURCE = '1688-api';
 const PAGE_SIZE = 50;
+const SYNC_STATUSES = ['waitsellersend', 'waitbuyerreceive', 'send_goods_but_not_fund', 'confirm_goods_but_not_fund', 'success'];
+const EXCLUDED_STATUSES = ['waitbuyerpay', 'cancel'];
 const states = new Map([
   ['waitbuyerpay', ['等待买家付款', 'pending']],
   ['waitsellersend', ['等待卖家发货', 'paid']],
@@ -92,15 +94,26 @@ function sellerKey(base) {
 }
 
 async function download(read, range = window90()) {
+  return downloadOrders(read, range, false);
+}
+
+async function downloadForSync(read, range = window90()) {
+  const batch = await downloadOrders(read, range, true);
+  return { ...batch, statusFiltered: true };
+}
+
+async function downloadOrders(read, range, statusFiltered) {
   const rows = [], seen = new Set();
-  let total, seller;
-  for (let page = 1; !total || rows.length < total; page++) {
-    const response = await read({ createStartTime: range.start.replaceAll('-', '') + '000000000+0800',
-      createEndTime: range.end.replaceAll('-', '') + '235959999+0800', page, pageSize: PAGE_SIZE });
+  let seller, total, fetched = 0;
+  const dates = { createStartTime: range.start.replaceAll('-', '') + '000000000+0800',
+    createEndTime: range.end.replaceAll('-', '') + '235959999+0800' };
+  for (let page = 1; total === undefined || fetched < total; page++) {
+    const response = await read({ ...dates, page, pageSize: PAGE_SIZE });
     const size = Number(response?.totalRecord);
-    check(response?.success === true && Number.isSafeInteger(size) && size > 0, '订单为空或缺少总数，停止替换');
+    check(response?.success === true && response.totalRecord != null && response.totalRecord !== '' &&
+      Number.isSafeInteger(size) && size >= 0, '缺少有效订单总数，停止替换');
     total ??= size;
-    check(size === total && Array.isArray(response.result) && response.result.length === Math.min(PAGE_SIZE, total - rows.length),
+    check(size === total && Array.isArray(response.result) && response.result.length === Math.min(PAGE_SIZE, total - fetched),
       '分页不完整或总数变动');
     for (const record of response.result) {
       const key = sellerKey(record?.baseInfo);
@@ -109,23 +122,26 @@ async function download(read, range = window90()) {
       const row = normalize(record, range);
       check(!seen.has(row.order_no), '重复订单');
       seen.add(row.order_no);
-      rows.push(row);
+      if (!statusFiltered || SYNC_STATUSES.includes(record.baseInfo.status)) rows.push(row);
     }
+    fetched += response.result.length;
   }
-  return { range, rows, seller, total };
+  check(rows.length > 0, '订单为空，停止替换');
+  return { range, rows, seller, total: rows.length };
 }
 
 const sourceSql = "JSON_UNQUOTE(JSON_EXTRACT(raw_data,'$.source'))";
 const sellerSql = "JSON_UNQUOTE(JSON_EXTRACT(raw_data,'$.sellerKey'))";
 const scope = `platform='alibaba1688' AND shop_name=? AND ${sourceSql}=? AND ${sellerSql}=?`;
 
-async function replaceSnapshot(db, { range, rows, seller, total }, apply = false) {
+async function replaceSnapshot(db, { range, rows, seller, total, statusFiltered = false }, apply = false, beforeWrite) {
   const today = window90();
   check(['start','end','until'].every(k => today[k] === range[k]), '日期已变化，请重新拉取');
   check(total > 0 && rows.length === total && /^[a-f0-9]{64}$/.test(seller), '批次不完整');
   const fresh = new Map();
   for (const row of rows) {
     const raw = JSON.parse(row.raw_data);
+    check(!statusFiltered || SYNC_STATUSES.includes(raw.order?.原始状态), '待导入订单不属于此次同步的状态范围');
     check(row.platform === 'alibaba1688' && row.shop_name === SHOP && raw.source === SOURCE && raw.sellerKey === seller &&
       row.order_time >= range.start && row.order_time < range.until && !fresh.has(row.order_no), '待导入订单范围异常');
     fresh.set(row.order_no, { id: null, created_at: new Date(), logistics_no: null, logistics_company: null, ...row });
@@ -137,8 +153,10 @@ async function replaceSnapshot(db, { range, rows, seller, total }, apply = false
   try {
     await db.beginTransaction();
     const [existing] = await db.query(`SELECT id,order_no,shop_name,order_time,created_at,logistics_no,logistics_company,
+      JSON_UNQUOTE(JSON_EXTRACT(raw_data,'$.order."原始状态"')) AS previousStatus,
       ${sourceSql} AS source, ${sellerSql} AS sellerKey FROM orders WHERE platform='alibaba1688' FOR UPDATE`);
-    let previous = 0, manual = 0, expired = 0;
+    let previous = 0, manual = 0, expired = 0, excluded = 0;
+    const missingByStatus = new Map();
     for (const old of existing) {
       const next = fresh.get(old.order_no);
       if (next) check(old.shop_name === SHOP && old.order_time === next.order_time, '订单号与其他店铺或下单时间冲突');
@@ -153,8 +171,15 @@ async function replaceSnapshot(db, { range, rows, seller, total }, apply = false
       check(old.sellerKey === seller, '授权店铺与上次不一致');
       previous++;
       if (!next) {
-        check(old.order_time && old.order_time < range.start, '近90天已有接口订单未返回');
-        expired++;
+        if (old.order_time && old.order_time < range.start) expired++;
+        else {
+          if (statusFiltered && old.order_time >= range.start && old.order_time < range.until &&
+            EXCLUDED_STATUSES.includes(old.previousStatus)) excluded++;
+          else {
+            const status = /^[a-z_]{1,40}$/.test(old.previousStatus || '') ? old.previousStatus : 'unknown';
+            missingByStatus.set(status, (missingByStatus.get(status) || 0) + 1);
+          }
+        }
         continue;
       }
       next.id = old.id;
@@ -162,12 +187,14 @@ async function replaceSnapshot(db, { range, rows, seller, total }, apply = false
       next.logistics_no = old.logistics_no;
       next.logistics_company = old.logistics_company;
     }
+    check(!missingByStatus.size, `近90天已有接口订单未返回（${[...missingByStatus].map(([status, count]) => `${status}=${count}`).join('，')}）`);
     // 首次绑定本机店铺时，使用原 CSV 的订单号和下单时间交叉验证。
     check(previous || manual, '无法匹配本店历史订单，请先核实授权店铺');
     const report = { start: range.start, end: range.end, total, manual, api: fresh.size,
-      added: fresh.size - previous + expired, expired, applied: apply };
+      added: fresh.size - previous + expired + excluded, expired, ...(statusFiltered ? { excluded } : {}), applied: apply };
     if (!apply) { await db.rollback(); return report; }
     const params = [SHOP, SOURCE, seller];
+    if (beforeWrite) await beforeWrite(report, scope, params);
     const [removed] = await db.query(`DELETE FROM orders WHERE ${scope}`, params);
     check(removed.affectedRows === previous, '待替换数量变化');
     const pending = [...fresh.values()];
@@ -189,4 +216,4 @@ async function replaceSnapshot(db, { range, rows, seller, total }, apply = false
   }
 }
 
-module.exports = { download, replaceSnapshot };
+module.exports = { download, downloadForSync, replaceSnapshot };

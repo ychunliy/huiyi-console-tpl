@@ -86,6 +86,7 @@ function statusCode(platform, status, extra = {}) {
     return 'other';
   }
   if (!s || s === '-') return 'other';
+  if (platform === 'tmall' && s === '买家已付款') return 'paid';
   if (/等待买家付款|待付款/.test(s)) return 'pending';
   if (/(等待卖家发货|待发货|等待发货)/.test(s)) return 'paid';
   if (/(等待买家收货|等待买家确认收货|卖家已发货)/.test(s) || s === '已发货') return 'shipped';
@@ -282,7 +283,7 @@ function buildTmallRows(dict, fileLabel, syncDate) {
       online_order_no: no,
       order_time: dt(head['订单创建时间']),
       pay_time: dt(firstOk((r) => EMPTY(r['订单付款时间']))),
-      fulfill_time: null,
+      fulfill_time: firstOk((r) => dt(r['发货时间'])),
       buyer_name: firstOk((r) => EMPTY(r['买家会员名'])),
       buyer_account: firstOk((r) => EMPTY(r['买家会员名'])),
       province: null,
@@ -298,7 +299,7 @@ function buildTmallRows(dict, fileLabel, syncDate) {
       status_code: statusCode('tmall', status),
       is_counted: ['交易成功', '卖家已发货，等待买家确认', '等待买家确认收货'].includes(status) ? 1 : 0,
       logistics_no: firstOk((r) => EMPTY(r['物流单号'])),
-      logistics_company: null,
+      logistics_company: firstOk((r) => EMPTY(r['物流公司'])),
       remark: firstOk((r) => EMPTY(r['买家留言'])) || firstOk((r) => EMPTY(r['商家备注'])) || firstOk((r) => EMPTY(r['订单关闭原因'])),
       raw_data: {
         source: 'tmall',

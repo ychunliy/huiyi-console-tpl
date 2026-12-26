@@ -2,6 +2,8 @@
 const { decimalSum } = require('./b2b-excel.service');
 
 const { salesTeams, readSnapshot } = require('./sales-teams.service');
+const { SOURCE, createConverter, readExchangeRates } = require('./exchange-rates.service');
+const { SHIPPED_SQL, PAID_SQL } = require('./cend-order-status.service');
 
 const STATUS_KEYS = ['pending', 'paid', 'shipped', 'completed', 'cancelled', 'other'];
 const SALE_STATUSES = new Set(['paid', 'shipped', 'completed']);
@@ -48,14 +50,35 @@ function shiftDate(day, offset) {
   return date.toISOString().slice(0, 10);
 }
 function badRequest(message) { throw Object.assign(new Error(message), { status: 400 }); }
+const DAY_MS = 86_400_000;
+function parseDate(date, today) {
+  if (typeof date !== 'string' || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(date) || date > today) badRequest('请选择有效日期，且不能晚于今天');
+  const parsed = new Date(`${date}T00:00:00Z`);
+  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) badRequest('请选择有效日期');
+  return parsed.getTime();
+}
 function parseOptions(query = {}, today = beijingToday()) {
-  const { rangeDays = 'all', platform = 'all', shipping = 'all', currency: selectedCurrency = 'auto', performanceOnly = '0' } = query;
+  const { date, startDate, endDate, rangeDays = 'all', platform = 'all', shipping = 'all', currency: selectedCurrency = 'auto', performanceOnly = '0' } = query;
   if (!['all', 7, 30, 90, '7', '30', '90'].includes(rangeDays)) badRequest('时间范围只能选择全部时间、近7天、近30天或近90天');
+  let days = rangeDays === 'all' ? 'all' : Number(rangeDays);
+  if (startDate !== undefined || endDate !== undefined) {
+    if (date !== undefined || startDate === undefined || endDate === undefined) badRequest('请选择完整的开始日期和结束日期');
+    const start = parseDate(startDate, today), end = parseDate(endDate, today);
+    if (start > end) badRequest('开始日期不能晚于结束日期');
+    days = (end - start) / DAY_MS + 1;
+    if (start - days * DAY_MS < Date.UTC(1000, 0, 1)) badRequest('日期范围过早，无法计算上期数据');
+  } else if (date !== undefined) {
+    parseDate(date, today);
+    days = 1;
+  }
   if (typeof platform !== 'string' || !/^[a-z][a-z0-9_-]{0,31}$/.test(platform)) badRequest('平台参数无效');
-  if (!['all', 'shipped', 'unshipped'].includes(shipping)) badRequest('发货状态参数无效');
+  if (!['all', 'shipped', 'unshipped', 'paid'].includes(shipping)) badRequest('订单状态参数无效');
   if (typeof selectedCurrency !== 'string' || (selectedCurrency !== 'auto' && !/^[A-Z]{3}$/.test(selectedCurrency))) badRequest('币种参数无效');
   if (!['0', '1', 0, 1].includes(performanceOnly)) badRequest('业绩筛选参数无效');
-  return { days: rangeDays === 'all' ? 'all' : Number(rangeDays), platform, shipping, currency: selectedCurrency, performanceOnly: String(performanceOnly) === '1', today };
+  return {
+    days, endDate: endDate ?? date ?? today,
+    platform, shipping, currency: selectedCurrency, performanceOnly: String(performanceOnly) === '1'
+  };
 }
 function bStatus(status, shipping) {
   const s = text(status), shipped = text(shipping);
@@ -75,21 +98,34 @@ function regionName(province, country) {
 function normalize(row, source, teams) {
   const b = source === 'b';
   const status = b ? bStatus(row.status, row.ship_status) : STATUS_KEYS.includes(row.status_code) ? row.status_code : 'other';
-  const group = b ? teams.resolve(text(row.sales_person) || text(row.clerk)) : text(row.shop_name) || '未设置店铺';
+  const member = b ? teams.resolveMember(text(row.sales_person) || text(row.clerk)) : null;
+  const group = b ? member?.group ?? null : text(row.shop_name) || '未设置店铺';
   const platform = b ? 'b2b' : text(row.platform) || 'other';
-  const amount = numeric(b ? row.total_amount : row.paid_amount);
+  // Amazon Unshipped confirms authorization, not capture; its order total isn't actual payment.
+  const exactAmount = b ? row.total_amount : platform === 'amazon' && status === 'paid' ? null : row.paid_amount;
+  const amount = numeric(exactAmount);
   return {
-    source, date: row.stat_date, platform, group,
+    source, date: row.stat_date, platform, group, memberName: member?.name,
     groupId: JSON.stringify([source, platform, group]), currency: currency(row.currency),
-    amount, refund: numeric(row.refund_amount), status,
+    amount, refund: !b && status === 'paid' ? null : numeric(row.refund_amount), status,
     region: regionName(row.province, row.country),
     counted: b || Number(row.is_counted) === 1,
     saleEligible: SALE_STATUSES.has(status) && amount !== null && amount >= 0,
-    exactAmount: b ? row.total_amount : row.paid_amount
+    exactAmount
   };
 }
 function delta(cur, prev) { return prev ? (cur - prev) / prev * 100 : null; }
-function totalAmount(rows) { return Number(decimalSum(rows.map(row => row.exactAmount))); }
+function totalAmount(rows) { return Number(decimalSum(rows.map(row => row.reportAmount))); }
+function summarizeMembers(roster, rows, isMoneyRow) {
+  const members = new Map(roster.filter(member => !member.ambiguous).map(member => [member.name, []]));
+  for (const row of rows) members.get(row.memberName)?.push(row);
+  return [...members].map(([name, orders]) => {
+    const moneyRows = orders.filter(isMoneyRow);
+    const sales = moneyRows.length ? totalAmount(moneyRows) : null;
+    return { name, orders: orders.length, amountOrders: moneyRows.length, sales,
+      avgValue: sales === null ? null : sales / moneyRows.length };
+  });
+}
 function summarize(rows, moneyRows) {
   const refunds = rows.filter(row => row.refund !== null && row.refund > 0).length;
   const refundKnown = rows.filter(row => row.refund !== null).length;
@@ -100,12 +136,14 @@ function summarize(rows, moneyRows) {
     amountOrders: moneyRows.length, sales, aov: moneyRows.length ? sales / moneyRows.length : null
   };
 }
-function buildReport(cRows, bRows, metadata, options, snapshot = null) {
+function prepareReport(cRows, bRows, options, snapshot) {
   const teams = salesTeams(snapshot);
-  const { days, today, platform, performanceOnly } = options;
+  const { days, endDate, platform, performanceOnly } = options;
   const allTime = days === 'all';
-  // 在划分本期和上期前统一筛选，取消、状态不明的订单只在“全部”中显示。
-  const scopedRows = [...cRows.map(row => normalize(row, 'c')), ...bRows.map(row => normalize(row, 'b', teams))].filter(row => {
+  const paidOnly = options.shipping === 'paid';
+  const cScoped = cRows.filter(row => paidOnly ? row.status_code === 'paid' && row.cend_paid === 1
+    : row.status_code === 'shipped').map(row => normalize(row, 'c'));
+  const scopedRows = [...cScoped, ...(paidOnly ? [] : bRows.map(row => normalize(row, 'b', teams)))].filter(row => {
     if (platform !== 'all' && row.platform !== platform) return false;
     if (options.shipping === 'shipped') return row.status === 'shipped' || row.status === 'completed';
     if (options.shipping === 'unshipped') return row.status === 'paid' || row.status === 'pending';
@@ -121,29 +159,117 @@ function buildReport(cRows, bRows, metadata, options, snapshot = null) {
       if (!end || date > end) end = date;
     }
   } else {
-    start = shiftDate(today, 1 - days);
-    end = today;
+    start = shiftDate(endDate, 1 - days);
+    end = endDate;
   }
   const previousStart = allTime ? null : shiftDate(start, -days);
   const previousEnd = allTime ? null : shiftDate(start, -1);
   const inCurrentPeriod = row => allTime || (row.date >= start && row.date <= end);
   const currentRows = rows.filter(inCurrentPeriod);
   const previousRows = allTime ? [] : rows.filter(row => row.date >= previousStart && row.date <= previousEnd);
-  // Auto picks the most frequent eligible currency in this period, never an exchange rate.
-  const eligible = row => row.currency !== null && row.saleEligible && (!performanceOnly || row.counted);
+  // The all-platform view can explicitly use CNY even in periods without CNY orders.
+  const eligible = row => row.saleEligible && (!performanceOnly || row.counted);
   const frequency = new Map();
   for (const row of currentRows) {
-    if (eligible(row)) frequency.set(row.currency, (frequency.get(row.currency) || 0) + 1);
+    if (row.currency && eligible(row)) frequency.set(row.currency, (frequency.get(row.currency) || 0) + 1);
   }
   const currencies = [...frequency.keys()].sort();
   const selectedCurrency = frequency.has(options.currency) ? options.currency
-    : currencies.reduce((best, code) => best === null || frequency.get(code) > frequency.get(best) ? code : best, null);
-  const isMoneyRow = row => eligible(row) && row.currency === selectedCurrency;
-  const moneyRows = currentRows.filter(isMoneyRow), previousMoney = previousRows.filter(isMoneyRow);
-  const totals = summarize(currentRows, moneyRows);
-  const previous = summarize(previousRows, previousMoney);
+    : (platform === 'all' && options.currency !== 'auto') || frequency.has('CNY') ? 'CNY'
+      : currencies.reduce((best, code) => best === null || frequency.get(code) > frequency.get(best) ? code : best, null);
+  const needsRates = Boolean(selectedCurrency) && [currentRows, previousRows].some(period =>
+    period.some(row => eligible(row) && row.amount !== 0 && row.currency && row.currency !== selectedCurrency));
+  return {
+    teams, scopedRows, allTime, start, end, previousStart, previousEnd, inCurrentPeriod,
+    currentRows, previousRows, currencies, selectedCurrency, eligible, needsRates
+  };
+}
+
+function convertPeriod(rows, eligible, selectedCurrency, convert) {
+  const missing = new Set(), quotedCurrencies = new Set();
+  let missingCurrencyOrders = 0, missingRateOrders = 0;
+  for (const row of rows) {
+    if (!eligible(row)) continue;
+    if (!row.currency) {
+      missingCurrencyOrders++;
+      continue;
+    }
+    if (!selectedCurrency) continue;
+    row.reportAmount = convert(row.exactAmount, row.currency);
+    if (row.reportAmount === null) {
+      missingRateOrders++;
+      if (row.currency !== selectedCurrency) missing.add(row.currency);
+    } else if (row.amount !== 0 && row.currency !== selectedCurrency) {
+      quotedCurrencies.add(row.currency);
+      quotedCurrencies.add(selectedCurrency);
+    }
+  }
+  const incomplete = missingCurrencyOrders > 0 || missingRateOrders > 0;
+  return {
+    quotedCurrencies: incomplete ? [] : quotedCurrencies,
+    coverage: { incomplete, missingCurrencyOrders, missingRateOrders, missingCurrencies: [...missing].sort() }
+  };
+}
+
+function summarizeScope(rows, dates, bucket, isMoneyRow) {
+  const moneyRows = rows.filter(isMoneyRow);
+  const totals = summarize(rows, moneyRows);
+  const trendGroups = new Map(dates.map(date => [date, []]));
+  const regions = new Map();
+  const statuses = STATUS_KEYS.map(key => ({ key, count: 0 }));
+  const statusMap = new Map(statuses.map(item => [item.key, item]));
+  for (const row of rows) {
+    if (row.date) trendGroups.get(bucket(row.date)).push(row);
+    statusMap.get(row.status).count++;
+    regions.set(row.region, (regions.get(row.region) || 0) + 1);
+  }
+  const counts = PRICE_LIMITS.map(() => 0);
+  for (const row of moneyRows) counts[PRICE_LIMITS.findIndex(limit => Number(row.reportAmount) < limit)]++;
+  return {
+    totals,
+    statuses,
+    trend: dates.map(date => {
+      const day = trendGroups.get(date);
+      return { date, orders: day.length, sales: moneyRows.length ? totalAmount(day.filter(isMoneyRow)) : null };
+    }),
+    topRegions: [...regions].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)).slice(0, 6),
+    priceBands: PRICE_LABELS.map((label, index) => ({ label, count: counts[index] })),
+    coverage: {
+      undatedOrders: rows.filter(row => !row.date).length,
+      unknownCurrencyOrders: rows.filter(row => !row.currency).length,
+      missingRefundOrders: totals.orders - totals.refundKnown
+    }
+  };
+}
+
+function indexRows(rows, key) {
+  const indexed = new Map();
+  for (const row of rows) {
+    const value = row[key];
+    if (!indexed.has(value)) indexed.set(value, []);
+    indexed.get(value).push(row);
+  }
+  return indexed;
+}
+
+function periodDeltas(totals, previous) {
+  return Object.fromEntries(['orders', 'sales', 'aov', 'refundRate'].map(key => [key,
+    totals[key] === null || previous[key] === null ? null : delta(totals[key], previous[key])]));
+}
+
+function summarizeReport(prepared, metadata, options, fx) {
+  const { days, platform, performanceOnly } = options;
+  const { teams, scopedRows, allTime, start, end, previousStart, previousEnd, inCurrentPeriod, currentRows, previousRows,
+    currencies, selectedCurrency, eligible, needsRates } = prepared;
+  const convert = createConverter(fx?.rates, selectedCurrency);
+  const currentFx = convertPeriod(currentRows, eligible, selectedCurrency, convert);
+  const previousFx = convertPeriod(previousRows, eligible, selectedCurrency, convert);
+  const quoteDates = [...new Set([...currentFx.quotedCurrencies, ...previousFx.quotedCurrencies]
+    .map(code => fx?.dates?.[code]).filter(Boolean))].sort();
+  const isMoneyRow = row => !currentFx.coverage.incomplete && row.reportAmount != null;
+  const isPriorMoneyRow = row => !previousFx.coverage.incomplete && row.reportAmount != null;
   // 长期趋势按自然月汇总，短期仍按天补齐空档。
-  const monthly = Boolean(allTime && start && end > shiftDate(start, 89));
+  const monthly = Boolean(start && end > shiftDate(start, 89));
   const bucket = date => monthly ? date.slice(0, 7) : date;
   const dates = [];
   if (start) {
@@ -155,32 +281,27 @@ function buildReport(cRows, bRows, metadata, options, snapshot = null) {
       else cursor.setUTCDate(cursor.getUTCDate() + 1);
     }
   }
-  const trendGroups = new Map(dates.map(date => [date, []]));
-  const groups = new Map(), regions = new Map();
-  if (currentRows.some(row => row.source === 'b')) {
+  const summarizeDetails = rows => summarizeScope(rows, dates, bucket, isMoneyRow);
+  const summarizePrevious = rows => summarize(rows, rows.filter(isPriorMoneyRow));
+  const overall = summarizeDetails(currentRows);
+  const previous = summarizePrevious(previousRows);
+  const deltas = periodDeltas(overall.totals, previous);
+  const groups = new Map();
+  if (platform === 'b2b' || currentRows.some(row => row.source === 'b')) {
     for (const team of teams.groups) {
       const id = JSON.stringify(['b', 'b2b', team.name]);
-      groups.set(id, { id, shopName: team.name, platform: 'b2b', pending: team.pending, rows: [] });
+      groups.set(id, { id, shopName: team.name, platform: 'b2b', pending: team.pending, roster: team.members, rows: [] });
     }
   }
-  const statuses = STATUS_KEYS.map(key => ({ key, count: 0 }));
-  const statusMap = new Map(statuses.map(item => [item.key, item]));
   for (const row of currentRows) {
-    if (row.date) trendGroups.get(bucket(row.date)).push(row);
-    statusMap.get(row.status).count++;
-    regions.set(row.region, (regions.get(row.region) || 0) + 1);
     if (!groups.has(row.groupId)) groups.set(row.groupId, { id: row.groupId, shopName: row.group, platform: row.platform, rows: [] });
     groups.get(row.groupId).rows.push(row);
   }
-  const previousGroups = new Map();
-  for (const row of previousMoney) {
-    if (!previousGroups.has(row.groupId)) previousGroups.set(row.groupId, []);
-    previousGroups.get(row.groupId).push(row);
-  }
+  const previousGroups = indexRows(previousRows, 'groupId');
   const shopStats = [...groups.values()].map(group => {
     const amountRows = group.rows.filter(isMoneyRow);
     const sales = amountRows.length ? totalAmount(amountRows) : null;
-    const prior = previousGroups.get(group.id) || [];
+    const prior = (previousGroups.get(group.id) || []).filter(isPriorMoneyRow);
     const countsByDate = new Map();
     for (const row of group.rows) {
       if (!row.date) continue;
@@ -191,56 +312,83 @@ function buildReport(cRows, bRows, metadata, options, snapshot = null) {
       id: group.id, shopName: group.shopName, platform: group.platform, pending: !!group.pending, orders: group.rows.length,
       sales, amountOrders: amountRows.length, avgValue: amountRows.length ? sales / amountRows.length : null,
       salesDelta: sales === null ? null : delta(sales, totalAmount(prior)),
-      trendValues: dates.map(date => countsByDate.get(date) || 0)
+      trendValues: dates.map(date => countsByDate.get(date) || 0),
+      // Only the explicit B2B view needs to expose named member aggregates.
+      ...(platform === 'b2b' && group.roster ? { members: summarizeMembers(group.roster, group.rows, isMoneyRow) } : {})
     };
   }).sort((a, b) => (b.sales ?? -1) - (a.sales ?? -1) || b.orders - a.orders || a.id.localeCompare(b.id));
-  const counts = PRICE_LIMITS.map(() => 0);
-  for (const row of moneyRows) counts[PRICE_LIMITS.findIndex(limit => row.amount < limit)]++;
+  // Build the selectable B2B scopes from the same filtered orders and exchange rates.
+  // Expose only aggregates, never order rows, and only in the authorized B2B report.
+  const scopedSummary = (rows, previous) => {
+    const summary = summarizeDetails(rows);
+    return { ...summary, deltas: periodDeltas(summary.totals, summarizePrevious(previous)) };
+  };
+  const salesDetails = platform === 'b2b' ? Object.fromEntries(shopStats.map(team => {
+    const rows = groups.get(team.id).rows;
+    const prior = previousGroups.get(team.id) || [];
+    const byMember = indexRows(rows, 'memberName');
+    const priorByMember = indexRows(prior, 'memberName');
+    return [team.id, {
+      summary: scopedSummary(rows, prior),
+      members: Object.fromEntries((team.members || []).map(({ name }) => [
+        name, scopedSummary(byMember.get(name) || [], priorByMember.get(name) || [])
+      ]))
+    }];
+  })) : null;
   const platforms = [...new Set(metadata.map(row => text(row.platform) || 'other'))].sort();
   return {
     selectedCurrency, performanceOnly, rangeDays: days, trendUnit: monthly ? 'month' : 'day',
     period: { start, end, previousStart, previousEnd },
-    platforms, currencies, totals, previous,
-    deltas: Object.fromEntries(['orders', 'sales', 'aov', 'refundRate'].map(key => [key,
-      totals[key] === null || previous[key] === null ? null : delta(totals[key], previous[key])])),
-    statuses, shopStats,
-    trend: dates.map(date => {
-      const day = trendGroups.get(date), dailyMoney = day.filter(isMoneyRow);
-      return { date, orders: day.length, sales: moneyRows.length ? totalAmount(dailyMoney) : null };
-    }),
-    topRegions: [...regions].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)).slice(0, 6),
-    priceBands: PRICE_LABELS.map((label, index) => ({ label, count: counts[index] })),
+    exchangeRate: {
+      source: needsRates ? fx?.source ?? SOURCE : null,
+      status: needsRates ? fx?.status ?? 'unavailable' : 'not_needed',
+      quoteDateFrom: quoteDates[0] ?? null,
+      quoteDateTo: quoteDates.at(-1) ?? null,
+      current: currentFx.coverage,
+      previous: previousFx.coverage
+    },
+    platforms, currencies, ...overall, previous, deltas, shopStats,
+    ...(salesDetails ? { salesDetails } : {}),
     coverage: {
+      ...overall.coverage,
       cOrders: currentRows.filter(row => row.source === 'c').length,
       bOrders: currentRows.filter(row => row.source === 'b').length,
-      unassignedBOrders: scopedRows.filter(row => row.group === null && inCurrentPeriod(row)).length,
-      undatedOrders: currentRows.filter(row => !row.date).length,
-      unknownCurrencyOrders: currentRows.filter(row => !row.currency).length,
-      missingRefundOrders: totals.orders - totals.refundKnown
+      unassignedBOrders: scopedRows.filter(row => row.group === null && inCurrentPeriod(row)).length
     }
   };
 }
 
-async function readShopStats(db, options, sources) {
+function buildReport(cRows, bRows, metadata, options, snapshot = null, fx = null) {
+  return summarizeReport(prepareReport(cRows, bRows, options, snapshot), metadata, options, fx);
+}
+
+async function readShopStats(db, options, sources, getRates = readExchangeRates) {
   const allTime = options.days === 'all';
-  const bounds = allTime ? [] : [shiftDate(options.today, 1 - options.days * 2), shiftDate(options.today, 1)];
+  const bounds = allTime ? [] : [shiftDate(options.endDate, 1 - options.days * 2), shiftDate(options.endDate, 1)];
   const connection = await db.getConnection();
   let cRows = [], bRows = [], cMeta = [], bMeta = [], snapshot = null;
+  const paidOnly = options.shipping === 'paid';
   try {
     await connection.query('START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY');
     if (sources.includes('orders')) {
       [cRows] = await connection.query(`SELECT DATE_FORMAT(order_time, '%Y-%m-%d') stat_date,
-        shop_name, platform, currency, paid_amount, refund_amount, status_code, is_counted, province,
+        shop_name, platform, currency, paid_amount,
+        CASE WHEN JSON_UNQUOTE(JSON_EXTRACT(raw_data, '$.source')) = 'tmall-api'
+          AND JSON_UNQUOTE(JSON_EXTRACT(raw_data, '$.refundKnown')) = 'false' THEN NULL ELSE refund_amount END AS refund_amount,
+        status_code, is_counted, province,
+        ${paidOnly ? '1 AS cend_paid,' : ''}
         JSON_UNQUOTE(JSON_EXTRACT(raw_data, '$.order."国家/地区"')) country
-        FROM orders ${allTime ? '' : 'WHERE order_time >= ? AND order_time < ?'}`, bounds);
+        FROM orders WHERE ${paidOnly ? PAID_SQL : SHIPPED_SQL}${allTime ? '' : ' AND order_time >= ? AND order_time < ?'}`, bounds);
       [cMeta] = await connection.query(`SELECT DISTINCT platform FROM orders`);
     }
     if (sources.includes('b2b_orders')) {
-      [bRows] = await connection.query(`SELECT DATE_FORMAT(biz_date, '%Y-%m-%d') stat_date,
+      if (!paidOnly) [bRows] = await connection.query(`SELECT DATE_FORMAT(biz_date, '%Y-%m-%d') stat_date,
         sales_person, clerk, currency, total_amount, refund_amount, status, ship_status, province, country
         FROM b2b_orders ${allTime ? '' : 'WHERE biz_date >= ? AND biz_date < ?'}`, bounds);
       [bMeta] = await connection.query(`SELECT 'b2b' platform FROM b2b_orders LIMIT 1`);
-      if (bRows.length && ['all', 'b2b'].includes(options.platform)) snapshot = await readSnapshot(connection);
+      if (!paidOnly && (options.platform === 'b2b' || (options.platform === 'all' && bRows.length))) {
+        snapshot = await readSnapshot(connection);
+      }
     }
     await connection.commit();
   } catch (error) {
@@ -249,7 +397,10 @@ async function readShopStats(db, options, sources) {
   } finally {
     connection.release();
   }
-  return buildReport(cRows, bRows, [...cMeta, ...bMeta], options, snapshot);
+  const prepared = prepareReport(cRows, bRows, options, snapshot);
+  // No network request for single-currency reports. Do not hold a DB connection while refreshing rates.
+  const fx = prepared.needsRates ? await getRates() : null;
+  return summarizeReport(prepared, [...cMeta, ...bMeta], options, fx);
 }
 
 module.exports = { readShopStats, parseOptions, buildReport, shiftDate, bStatus, regionName };

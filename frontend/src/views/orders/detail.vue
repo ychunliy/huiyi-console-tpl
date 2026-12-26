@@ -61,7 +61,7 @@
               </div>
               <div class="field">
                 <span class="field-label">{{ $t("归一化状态") }}</span>
-                <span class="field-value">{{ $t(STATUS_LABELS[order.status_code || ''] || order.status_code || '-' ) }}</span>
+                <span class="field-value">{{ $t(orderStatusLabel(order)) }}</span>
               </div>
               <div class="field">
                 <span class="field-label">{{ $t("是否计入业绩") }}</span>
@@ -248,7 +248,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft } from '@element-plus/icons-vue'
-import { getOrderDetail, PLATFORM_LABELS, STATUS_LABELS, type OrderDetail } from '@/api/order'
+import { getOrderDetail, orderStatusLabel, PLATFORM_LABELS, type OrderDetail } from '@/api/order'
 import { formatAmount } from '@/utils/order-amount'
 
 const route = useRoute()

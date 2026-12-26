@@ -68,8 +68,10 @@ test('缺单不删，写入失败回滚并释放锁', async () => {
   }
 });
 
-test('正式模式的读取、替换和核对均限定领星两平台的近90天', async () => {
+test('正式模式只替换近90天内本批次匹配的领星订单', async () => {
   const batch = await download(reading);
+  const matching = { ...batch.rows[0], id: 10, source: 'lingxing-api' };
+  const excluded = { ...matching, id: 11, order_no: 'unshipped@21', status_code: 'paid' };
   const scopedQueries = [];
   let committed = false;
   const db = {
@@ -82,20 +84,26 @@ test('正式模式的读取、替换和核对均限定领星两平台的近90天
       if (sql.includes('RELEASE_LOCK')) return [];
       if (sql.startsWith('INSERT')) return [{ affectedRows: batch.rows.length }];
       scopedQueries.push({ sql, params });
-      if (sql.includes('FOR UPDATE')) return [[]];
-      if (sql.startsWith('DELETE')) return [{ affectedRows: 0 }];
-      return [batch.rows];
+      if (sql.includes('FOR UPDATE')) return [[matching, excluded]];
+      if (sql.startsWith('DELETE')) return [{ affectedRows: 1 }];
+      return [[...batch.rows, excluded]];
     },
   };
   const result = await replaceSnapshot(db, batch, true, { recentOnly: true });
   assert.equal(result.applied, true);
+  assert.equal(result.old, 1);
   assert.equal(committed, true);
   assert.equal(scopedQueries.length, 3);
   for (const { sql, params } of scopedQueries) {
     assert.match(sql, /platform IN \('amazon','shopify'\)/);
     assert.match(sql, /IN \('lingxing-api','lingxing-excel'\)/);
     assert.match(sql, /order_time >= \? AND order_time < \?/);
-    assert.deepEqual(params, [batch.range.start, batch.range.until]);
+    if (sql.startsWith('DELETE')) {
+      assert.match(sql, /AND id IN \(\?\)/);
+      assert.deepEqual(params, [batch.range.start, batch.range.until, [matching.id]]);
+    } else {
+      assert.deepEqual(params, [batch.range.start, batch.range.until]);
+    }
   }
 });
 
@@ -173,6 +181,18 @@ test('亚马逊跨店同号保留原线上单号，内部按店铺区分', async
   assert.deepEqual(amazon.map(row => row.online_order_no), ['A0', 'A0']);
 });
 
+test('本地同步保留亚马逊支付已授权的待发货订单，不把订单总额认作实付', async () => {
+  const { rows } = await download((platform, body) => {
+    const result = reading(platform, body);
+    if (platform === 'amazon' && result.data.length) result.data[0].order_status = 'Unshipped';
+    return result;
+  });
+  const order = rows.find(row => row.platform === 'amazon');
+  assert.equal(order.status_code, 'paid');
+  assert.equal(order.total_amount, '2.40');
+  assert.equal(order.paid_amount, null);
+});
+
 function shopifyBatch(change) {
   return download((platform, body) => {
     const result = reading(platform, body);
@@ -230,4 +250,59 @@ test('超长买家留言保留原文，列表备注不拆分多字节字符', as
   const order = rows.find(row => row.platform === 'shopify');
   assert.equal(order.remark, '单'.repeat(511) + '📦');
   assert.equal(JSON.parse(order.raw_data).order.buyerMessage, message);
+});
+
+test('正式下载以店铺和平台编号关联原币，拆单重复支付只取一次，同名补发不参与', async () => {
+  function batchWith(payments, amount = '82.55') {
+    return download((platform, body) => {
+      if (platform === 'payments') {
+        assert.deepEqual(body.platform_order_names, ['GR1']);
+        const list = payments.map(([id, currency, value]) => ({
+          store_id: '21', platform_info: [{ platform_order_name: 'GR1', platform_order_no: id, platform_code: '10002' }],
+          payment_info: value == null ? null : [{ platform_order_no: id, currency, payment_amount: value }],
+        }));
+        return { data: { total: list.length, list: list.slice(body.offset, body.offset + 1) } };
+      }
+      const result = reading(platform, body);
+      const entry = result.data.list?.[0];
+      if (entry) {
+        Object.assign(entry.order, { storeId: '21', uniqueOrderNo: '21#999' });
+        entry.transaction.realPayAmount = { currency: 'USD', value: amount };
+        entry.transaction.productDiscount = { currency: 'USD', value: '-20.64' };
+      }
+      return result;
+    }, undefined, { shippedOnly: true });
+  }
+  const payment = ['999', 'EUR', '75.260000'];
+  const batch = await batchWith([payment, payment, ['GR1', 'USD', '0']]);
+  const order = batch.rows.at(-1);
+  assert.equal(order.currency, 'EUR');
+  assert.equal(order.paid_amount, '75.26');
+  assert.equal(order.total_amount, '75.26');
+  assert.equal(order.discount_amount, null);
+  assert.equal(JSON.parse(order.raw_data).transaction.realPayAmount.value, '82.55');
+  await assert.rejects(batchWith([payment, ['999', 'EUR', '91']]), /支付原币冲突/);
+  await assert.rejects(batchWith([['GR1', 'USD', '0']]), /支付记录缺失/);
+  const refund = await batchWith([['999', 'USD', '164.980000']], '110.99');
+  assert.equal(refund.rows.at(-1).paid_amount, '110.99');
+  const zero = await batchWith([['999', 'USD', null]], '0');
+  assert.equal(zero.rows.at(-1).paid_amount, '0.00');
+});
+
+test('写后复核逐单检查金额、币种、状态和时间，识别等笔数差异', async () => {
+  const batch = await download(reading);
+  const stored = structuredClone(batch.rows);
+  const db = { beginTransaction: async () => {}, rollback: async () => {}, async query(sql) {
+    if (sql.includes('information_schema')) return [[{ ENGINE: 'InnoDB' }]];
+    if (sql.includes('GET_LOCK')) return [[{ acquired: 1 }]];
+    if (sql.includes('FOR UPDATE')) return [stored];
+  }};
+  const verify = () => replaceSnapshot(db, structuredClone(batch), false, { recentOnly: true, verify: true });
+  assert.equal((await verify()).verified, 3);
+  for (const [field, value] of Object.entries({ paid_amount: '0.00', total_amount: '9.99', currency: 'GBP',
+    status_code: 'cancelled', order_time: '2026-10-01 00:00:00' })) {
+    stored[0][field] = value;
+    await assert.rejects(verify(), /核对失败|币种变动/);
+    stored[0] = { ...batch.rows[0] };
+  }
 });

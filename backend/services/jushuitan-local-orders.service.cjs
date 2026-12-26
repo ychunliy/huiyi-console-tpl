@@ -1,6 +1,7 @@
 const { recordId } = require('./jushuitan-client.service.cjs');
 
 const SOURCE = 'jushuitan-api';
+const SYNC_STATES = new Map([['WaitConfirm', 'paid'], ['Sent', 'shipped']]);
 const SHOPS = [
   { shopId: 18861567, platform: 'jd', name: 'GR官方旗舰店' },
   { shopId: 18765822, platform: 'douyin', name: 'GR摩托车装备旗舰店' },
@@ -108,9 +109,19 @@ const sourceField = "JSON_UNQUOTE(JSON_EXTRACT(raw_data,'$.source'))";
 const shopField = "JSON_UNQUOTE(JSON_EXTRACT(raw_data,'$.shopId'))";
 
 async function writeLocal(db, batches, range) {
+  return writeOrders(db, batches, range, { target: 'local', snapshot: false });
+}
+
+async function writeSnapshot(db, batches, range, { target, apply = false } = {}) {
+  check(['local', 'production'].includes(target), '必须明确指定同步环境');
+  return writeOrders(db, batches, range, { target, snapshot: true, apply });
+}
+
+async function writeOrders(db, batches, range, { target, snapshot, apply = true }) {
   check(SHOPS.every(s => Array.isArray(batches.get(s.platform))), '两个店铺的数据尚未全部拉完');
   const [[{ name }]] = await db.query('SELECT DATABASE() AS name');
-  check(name === 'huiyi_test', '仅允许写入本机 huiyi_test');
+  if (target === 'local') check(name === 'huiyi_test', '仅允许写入本机 huiyi_test');
+  else check(name === 'console-backend', '正式同步只允许目标 ERP 正式库');
   const [[table]] = await db.query("SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='orders'");
   check(table?.ENGINE === 'InnoDB', '订单表不支持事务');
   const [[{ acquired }]] = await db.query("SELECT GET_LOCK('huiyi_jushuitan_local_orders', 5) AS acquired");
@@ -119,17 +130,30 @@ async function writeLocal(db, batches, range) {
     await db.beginTransaction();
     const report = [];
     for (const shop of SHOPS) {
-      const rows = batches.get(shop.platform);
+      const incoming = batches.get(shop.platform);
+      if (snapshot) check(incoming.length > 0, `${shop.name} 的 90 天响应全部为空，停止替换`);
+      const rows = [];
+      const observed = new Map();
       const fresh = new Map();
-      for (const row of rows) {
+      for (const input of incoming) {
+        const row = { ...input };
         const raw = JSON.parse(row.raw_data);
         check(row.platform === shop.platform && row.shop_name === shop.name && raw.source === SOURCE && raw.shopId === shop.shopId
-          && recordId(row.order_no) && !fresh.has(row.order_no), '待导入订单不属于同一店铺或订单号重复');
-        fresh.set(row.order_no, row);
+          && recordId(row.order_no) && !observed.has(row.order_no), '待导入订单不属于同一店铺或订单号重复');
+        if (snapshot) check(row.order_time && row.order_time.slice(0, 10) >= range.start
+          && row.order_time.slice(0, 10) <= range.end && row.sync_date === range.syncDate
+          && row.is_counted === 0 && row.order_status, '待导入记录范围、状态或业绩标记异常');
+        observed.set(row.order_no, row);
+        if (!snapshot || SYNC_STATES.has(row.order_status)) {
+          if (snapshot) check(row.status_code === SYNC_STATES.get(row.order_status), '待导入记录的状态映射不一致');
+          fresh.set(row.order_no, row);
+          rows.push(row);
+        }
       }
       const [existing] = await db.query(`SELECT id, order_no, order_time, ${sourceField} AS source,
         ${shopField} AS shopId FROM orders WHERE platform=? FOR UPDATE`, [shop.platform]);
       let expired = 0;
+      let excluded = 0;
       for (const old of existing) {
         const own = old.source === SOURCE && old.shopId === String(shop.shopId);
         const next = fresh.get(old.order_no);
@@ -137,13 +161,25 @@ async function writeLocal(db, batches, range) {
           check(own && next.order_time === old.order_time, '与已有其他来源订单或下单时间冲突，未覆盖');
           next.id = old.id;
         } else if (own) {
-          check(rows.length && old.order_time && old.order_time.slice(0, 10) < range.start,
-            '接口未返回已有订单，停止替换');
-          const [removed] = await db.query(`DELETE FROM orders WHERE id=? AND platform=? AND ${sourceField}=? AND ${shopField}=?`,
-            [old.id, shop.platform, SOURCE, String(shop.shopId)]);
-          check(removed.affectedRows === 1, '历史订单清理数量有变化');
-          expired++;
+          const current = observed.get(old.order_no);
+          if (snapshot && current) {
+            check(current.order_time === old.order_time && !SYNC_STATES.has(current.order_status), '被排除订单的标识或状态不一致');
+            excluded++;
+          } else {
+            check((snapshot ? incoming.length : rows.length) && old.order_time && old.order_time.slice(0, 10) < range.start,
+              '接口未返回已有订单，停止替换');
+            expired++;
+          }
+          if (apply) {
+            const [removed] = await db.query(`DELETE FROM orders WHERE id=? AND platform=? AND ${sourceField}=? AND ${shopField}=?`,
+              [old.id, shop.platform, SOURCE, String(shop.shopId)]);
+            check(removed.affectedRows === 1, '历史订单清理数量有变化');
+          }
         }
+      }
+      if (!apply) {
+        report.push(snapshotReport(shop, rows, incoming.length, expired, excluded));
+        continue;
       }
       const keys = Object.keys(rows[0] ?? {}).filter(k => k !== 'id');
       for (let i = 0; i < rows.length; i += 100) {
@@ -160,16 +196,17 @@ async function writeLocal(db, batches, range) {
           check(result.affectedRows === added.length && !result.warningStatus, '插入订单未通过');
         }
       }
-      const [saved] = await db.query(`SELECT order_no, order_time, currency, paid_amount FROM orders
+      const [saved] = await db.query(`SELECT order_no, order_time, online_order_no, pay_time, fulfill_time, order_status, status_code,
+        currency, total_amount, paid_amount, item_count, item_kind_count, is_counted, sync_date FROM orders
         WHERE platform=? AND ${sourceField}=? AND ${shopField}=?`, [shop.platform, SOURCE, String(shop.shopId)]);
       check(saved.length === rows.length && saved.every(r => {
         const next = fresh.get(r.order_no);
-        return next && next.order_time === r.order_time && next.currency === r.currency && next.paid_amount === r.paid_amount;
+        return next && Object.keys(r).every(key => next[key] === r[key]);
       }), '导入后核对不一致');
-      report.push({ platform: shop.platform, rows: saved.length, expired, missingCurrency: saved.filter(r => !r.currency).length,
-        missingPaid: saved.filter(r => r.paid_amount === null).length });
+      report.push(snapshotReport(shop, saved, incoming.length, expired, excluded));
     }
-    await db.commit();
+    if (apply) await db.commit();
+    else await db.rollback();
     return report;
   } catch (error) {
     await db.rollback();
@@ -179,4 +216,21 @@ async function writeLocal(db, batches, range) {
   }
 }
 
-module.exports = { SHOPS, SOURCE, normalizeShop, writeLocal };
+function snapshotReport(shop, rows, scanned, expired, excluded) {
+  const amountByCurrency = new Map();
+  for (const row of rows) {
+    if (row.currency && row.paid_amount !== null) {
+      amountByCurrency.set(row.currency, (amountByCurrency.get(row.currency) ?? 0n) + BigInt(cents(row.paid_amount)));
+    }
+  }
+  return {
+    platform: shop.platform, scanned, rows: rows.length, expired, excluded,
+    shipped: rows.filter(r => r.order_status === 'Sent').length,
+    paidWaitingAudit: rows.filter(r => r.order_status === 'WaitConfirm').length,
+    missingCurrency: rows.filter(r => !r.currency).length,
+    missingPaid: rows.filter(r => r.paid_amount === null).length,
+    verifiedPaymentCents: Object.fromEntries([...amountByCurrency].map(([k, v]) => [k, String(v)])),
+  };
+}
+
+module.exports = { SHOPS, SOURCE, normalizeShop, writeLocal, writeSnapshot, snapshotReport };

@@ -30,7 +30,7 @@ function salesTeams(snapshot = null) {
     }
   }
   const aliasesByMember = new Map();
-  const mergedAliases = new Set();
+  const canonicalByAlias = new Map();
   for (const { alias, member, group } of orderAliases) {
     if (byName.get(member) !== group) continue;
     if (byName.has(alias) && byName.get(alias) !== group) {
@@ -39,20 +39,24 @@ function salesTeams(snapshot = null) {
     }
     byName.set(alias, group);
     aliasesByMember.set(member, [...(aliasesByMember.get(member) || []), alias]);
-    mergedAliases.add(alias);
+    canonicalByAlias.set(alias, member);
   }
   return {
     syncedAt: snapshot?.syncedAt || null,
     groups: teams.map(({ name, department, names }) => ({
       name, department, pending: !directory && department !== mkDepartment,
-      members: [...new Set(names)].filter(person => !mergedAliases.has(person)).map(person => ({
+      members: [...new Set(names)].filter(person => !canonicalByAlias.has(person)).map(person => ({
         name: person,
         ambiguous: !byName.get(person),
         verified: directory?.[department]?.includes(person) ?? false,
         orderAliases: aliasesByMember.get(person) || []
       }))
     })),
-    resolve: person => byName.get(person) || null
+    resolve: person => byName.get(person) || null,
+    resolveMember(person) {
+      const group = byName.get(person);
+      return group ? { group, name: canonicalByAlias.get(person) || person } : null;
+    }
   };
 }
 

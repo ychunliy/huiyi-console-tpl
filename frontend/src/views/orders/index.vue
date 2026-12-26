@@ -8,7 +8,7 @@
         :clearable="platformFilter !== 'all'"
         value-on-clear="all"
         class="platform-select"
-        @change="handleSearch"
+        @change="changePlatform"
       >
         <el-option :label="$t('全部平台')" value="all" />
         <el-option v-for="(label, value) in PLATFORM_LABELS" :key="value" :label="$t(label)" :value="value" />
@@ -30,8 +30,9 @@
           </el-button>
         </template>
       </el-input>
-      <el-select v-model="statusFilter" :placeholder='$t("订单状态")' clearable class="status-select" @change="handleSearch">
-        <el-option v-for="(label, value) in STATUS_LABELS" :key="value" :label="$t(label)" :value="value" />
+      <el-select v-model="orderStatus" :aria-label="$t('订单状态')" class="status-select" @change="handleSearch">
+        <el-option :label="$t('已发货')" value="shipped" />
+        <el-option v-if="PAID_ORDER_PLATFORMS.has(platformFilter)" :label="$t('已付款')" value="paid" />
       </el-select>
       <el-select v-model="countedFilter" :placeholder='$t("计入业绩")' clearable class="status-select" @change="handleSearch">
         <el-option :label='$t("计入")' value="1" />
@@ -73,10 +74,10 @@
         <el-table-column :label='$t("实付金额")' min-width="110" align="right">
           <template #default="{ row }">{{ formatAmount(row.paid_amount, row.currency) }}</template>
         </el-table-column>
-        <el-table-column :label='$t("状态")' width="100" align="center">
+        <el-table-column :label='$t("状态")' min-width="115" align="center">
           <template #default="{ row }">
             <el-tag :type="statusTagType(row.status_code)" :effect="row.status_code === 'shipped' ? 'plain' : 'light'">
-              {{ $t(STATUS_LABELS[row.status_code] || row.order_status || $t("未知") ) }}
+              {{ $t(orderStatusLabel(row)) }}
             </el-tag>
           </template>
         </el-table-column>
@@ -118,7 +119,7 @@ import { onMounted, ref } from 'vue'
 import { ElMessage, type TagProps } from 'element-plus'
 import { t } from '@/i18n'
 import { useRouter } from 'vue-router'
-import { getOrderList, PLATFORM_LABELS, STATUS_LABELS, type OrderPlatform } from '@/api/order'
+import { getOrderList, orderStatusLabel, PAID_ORDER_PLATFORMS, PLATFORM_LABELS, type OrderPlatform } from '@/api/order'
 import { formatAmount } from '@/utils/order-amount'
 import OrderImportDialog from '@/components/OrderImportDialog.vue'
 
@@ -132,7 +133,7 @@ const pageSize = ref(10)
 const currentPage = ref(1)
 const searchKeyword = ref('')
 const platformFilter = ref('all')
-const statusFilter = ref('')
+const orderStatus = ref<'shipped' | 'paid'>('shipped')
 const countedFilter = ref('')
 const dateRange = ref<[string, string] | ''>('')
 
@@ -146,7 +147,7 @@ const fetchList = async () => {
       pageSize: pageSize.value,
       keyword: searchKeyword.value || undefined,
       platform: platformFilter.value === 'all' ? undefined : platformFilter.value,
-      statusCode: statusFilter.value || undefined,
+      statusCode: orderStatus.value,
       isCounted: countedFilter.value || undefined,
       startDate: (dateRange.value && dateRange.value[0]) || undefined,
       endDate: (dateRange.value && dateRange.value[1]) || undefined
@@ -168,6 +169,11 @@ const fetchList = async () => {
 const handleSearch = () => {
   currentPage.value = 1
   fetchList()
+}
+
+function changePlatform() {
+  if (!PAID_ORDER_PLATFORMS.has(platformFilter.value)) orderStatus.value = 'shipped'
+  handleSearch()
 }
 
 const handlePageChange = (page: number) => {

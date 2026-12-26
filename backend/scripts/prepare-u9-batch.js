@@ -21,7 +21,8 @@ const hash = createHash('sha256').update(bytes).digest('hex');
 // list to this package, separate from the workbook's own checksum.
 const currencies = accountingCurrencies(orders);
 const currencyHash = createHash('sha256').update(JSON.stringify(currencies)).digest('hex');
-const manifest = { sourceName, hash, expected, currencies, currencyHash, scope: { organization, window }, createdAt: report.time };
+const manifest = { sourceName, hash, expected, currencies, currencyHash, scope: { organization, window },
+  createdAt: report.time, mergePaidShipped: report.mergePaidShipped };
 fs.writeFileSync(path.join(dir, sourceName), bytes);
 fs.writeFileSync(path.join(dir, 'batch.json'), JSON.stringify(manifest, null, 2));
 console.log(JSON.stringify({ status: 'BATCH_READY', ...expected, cells: expected.lines * 42 }));

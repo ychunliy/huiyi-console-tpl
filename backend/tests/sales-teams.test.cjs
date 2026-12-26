@@ -11,15 +11,17 @@ test('靖庆哲的 U9 订单归到飞书的靖哲，名单只显示一次，归�
   const teams = salesTeams(directory);
   assert.equal(teams.resolve('靖哲'), 'GR海外代理销售');
   assert.equal(teams.resolve('靖庆哲'), 'GR海外代理销售');
+  assert.deepEqual(teams.resolveMember('靖庆哲'), { name: '靖哲', group: 'GR海外代理销售' });
   const group = teams.groups.find(group => group.name === 'GR海外代理销售');
   assert.deepEqual(group.members.map(member => member.name), ['甲', '靖哲']);
   assert.deepEqual(group.members.find(member => member.name === '靖哲').orderAliases, ['靖庆哲']);
   directory.members.GR国内代理销售.push('靖庆哲');
   assert.equal(salesTeams(directory).resolve('靖庆哲'), null);
+  assert.equal(salesTeams(directory).resolveMember('靖庆哲'), null);
   assert.equal(salesTeams(snapshot).resolve('靖庆哲'), null);
 });
 
-test('只统计能匹配到五组的订单，优先销售业务员，不返回人员资料', () => {
+test('只统计能匹配到五组的订单，优先销售业务员；非B端视图不返回成员明细', () => {
   const b = (sales_person, clerk) => ({ sales_person, clerk, department: '内贸二组', stat_date: '2026-12-22',
     currency: 'USD', total_amount: 10, status: '已核准' });
   const rows = [b('潘文斌','陈琳'), b(' 陈琳 '), b('', '徐逸玲'), b('黄朴'), b('甲'), b('乙'), b('未标注','陈琳'), b(null)];
@@ -34,10 +36,49 @@ test('只统计能匹配到五组的订单，优先销售业务员，不返回�
   assert.deepEqual(Object.fromEntries(r.shopStats.map(g => [g.shopName, g.orders])), {
     MK内贸一组: 1, MK内贸二组: 2, MK外贸组: 1, GR国内代理销售: 1, GR海外代理销售: 1
   });
-  assert.ok(!JSON.stringify(r).includes('陈琳'));
+  assert.ok(r.shopStats.find(g => g.shopName === 'MK内贸二组').members.some(member => member.name === '陈琳'));
+  const combined = buildReport([], rows, [], parseOptions({}), snapshot);
+  assert.ok(combined.shopStats.every(group => !Object.hasOwn(group, 'members')));
+  assert.ok(!JSON.stringify(combined).includes('陈琳'));
   assert.equal(run().shopStats.filter(g => g.pending).length, 2);
   assert.equal(run().coverage.unassignedBOrders, 4);
   assert.equal(buildReport([], rows, [], parseOptions({ platform:'tmall' }), snapshot).shopStats.length, 0);
+});
+
+test('组内销售明细与组汇总使用同样的日期、发货状态及币种，不重复计算别名', () => {
+  const directory = { members: {
+    GR海外代理销售: ['靖哲', '靖庆哲', '无订单', '重名', '成员甲'],
+    GR国内代理销售: ['重名']
+  } };
+  const options = parseOptions({ platform: 'b2b', rangeDays: '7', shipping: 'shipped', currency: 'USD' }, '2026-12-24');
+  const row = (sales_person, extra) => ({ sales_person, stat_date: '2026-12-24', currency: 'USD',
+    total_amount: '0.10', status: '已核准', refund_amount: 0, ...extra });
+  const rows = [
+    row('靖哲'), row('靖庆哲', { total_amount: '0.20' }),
+    row('', { clerk: '靖哲', currency: 'EUR', total_amount: 500 }),
+    row('成员甲', { total_amount: null, currency: null }),
+    row('靖哲', { stat_date: '2026-12-10', total_amount: 500 }),
+    row('靖哲', { status: '待核准', total_amount: 500 }),
+    row('靖哲', { status: '已作废', total_amount: 500 }),
+    row('重名', { clerk: '靖哲', total_amount: 500 }),
+    row('未归组', { clerk: '靖哲', total_amount: 500 }),
+  ];
+  const fx = { rates: { USD: 1, EUR: 0.8 } };
+  const report = buildReport([], rows, [], options, directory, fx);
+  const group = report.shopStats.find(group => group.shopName === 'GR海外代理销售');
+  assert.deepEqual(group.members, [
+    { name: '靖哲', orders: 3, amountOrders: 3, sales: 625.3, avgValue: 625.3 / 3 },
+    { name: '无订单', orders: 0, amountOrders: 0, sales: null, avgValue: null },
+    { name: '成员甲', orders: 1, amountOrders: 0, sales: null, avgValue: null },
+  ]);
+  for (const field of ['orders', 'amountOrders', 'sales']) {
+    assert.equal(group[field], group.members.reduce((total, member) => total + (member[field] ?? 0), 0));
+  }
+  assert.equal(report.coverage.unassignedBOrders, 2);
+  assert.equal(report.totals.sales, group.sales);
+  const eur = buildReport([], rows, [], { ...options, currency: 'EUR' }, directory, fx);
+  assert.equal(eur.totals.orders, report.totals.orders);
+  assert.equal(eur.shopStats.find(group => group.shopName === 'GR海外代理销售').members[0].sales, 500.24);
 });
 
 test('同名或多组人员不分单，未标注的销售事业部人员不自动归组', () => {

@@ -48,6 +48,7 @@ async function main() {
       const rows = normalizeShop(orders, shop, range);
       batches.set(shop.platform, rows);
       console.log(`${shop.name}：${rows.length} 条 ERP 订单，未标币种 ${rows.filter(r => !r.currency).length} 条，实付未确认 ${rows.filter(r => r.paid_amount == null).length} 条。`);
+      console.log(`${shop.name}：已付款待审核 ${rows.filter(r => r.order_status === 'WaitConfirm').length} 单。`);
     }
     if (!args.length) { console.log('只读试拉完成，未写入数据库。'); return; }
     const db = await mysql.createConnection({

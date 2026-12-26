@@ -13,7 +13,8 @@ const { attachAccountingCurrencies, planCurrencyBackfill } = live
   ? require('./u9-accounting-currency.service.js') : requireApp('./services/u9-accounting-currency.service');
 const tables = ['b2b_orders', 'b2b_order_items', 'b2b_import_files'];
 const batchDir = path.resolve(process.argv[4] || __dirname);
-const { sourceName, hash, expected, currencies, currencyHash, scope, createdAt, allowedMissingOrder } =
+const { sourceName, hash, expected, currencies, currencyHash, scope, createdAt, allowedMissingOrder, reviewMissingFromSnapshot,
+  mergePaidShipped, syncApproved } =
   JSON.parse(fs.readFileSync(path.join(batchDir, 'batch.json'), 'utf8'));
 let directory, stage = 'validate', committed = false;
 
@@ -76,6 +77,21 @@ async function main() {
   const excel = requireApp('./services/b2b-excel.service');
   const { compareSnapshots, reconcileStoredData } = live ? require('./reconciliation.cjs') : requireApp('./services/b2b-reconciliation.service');
   const { orders, items } = readSource(excel);
+  const incomingOrderNumbers = new Set(orders.map(order => order.order_no));
+  const merge = mergePaidShipped || syncApproved;
+  const belongsToBatch = row => incomingOrderNumbers.has(row.order_no);
+  const inApprovedWindow = order => order.status === '已核准'
+    && order.biz_date >= scope.window.start && order.biz_date <= scope.window.end;
+  function checkExistingCoverage(savedOrders, savedItems) {
+    const scopedNumbers = new Set(savedOrders.filter(inApprovedWindow).map(order => order.order_no));
+    const missingOrders = [...scopedNumbers].filter(orderNo => !incomingOrderNumbers.has(orderNo));
+    const incomingLines = new Set(items.map(item => JSON.stringify([item.order_no, String(item.line_no)])));
+    const missingLines = savedItems.filter(item => scopedNumbers.has(item.order_no)
+      && !incomingLines.has(JSON.stringify([item.order_no, String(item.line_no)])));
+    assert.ok(!missingOrders.length && !missingLines.length,
+      'U9 approved snapshot is missing existing in-range orders or lines: '
+      + JSON.stringify({ missingOrders, missingLines: missingLines.map(item => [item.order_no, item.line_no]) }));
+  }
   if (action === 'source') return console.log(JSON.stringify({ status: 'SOURCE_OK', ...expected, checkedCells: items.length * 42 }));
   if (live) productionEnv();
   requireApp('./config/load-env');
@@ -98,6 +114,32 @@ async function main() {
   }
   async function apiSnapshot() {
     return [await getApi('b2b-orders?page=1&pageSize=1'), await getApi('b2b-orders/excel-rows?page=1&pageSize=1')];
+  }
+  async function verifyApprovedApi() {
+    const filters = new URLSearchParams({
+      startDate: scope.window.start, endDate: scope.window.end, status: '已核准',
+    });
+    async function verifyPages(endpoint, pageSize, expectedRows, key, fields) {
+      const expectedByKey = new Map(expectedRows.map(row => [key(row), fields(row)]));
+      assert.equal(expectedByKey.size, expectedRows.length);
+      for (let offset = 0; offset < expectedRows.length; offset += pageSize) {
+        const page = offset / pageSize + 1;
+        const data = await getApi(endpoint + '?' + filters + '&page=' + page + '&pageSize=' + pageSize);
+        assert.equal(Number(data.total), expectedRows.length, 'Approved page count differs: ' + endpoint);
+        assert.equal(data.list.length, Math.min(pageSize, expectedRows.length - offset));
+        for (const row of data.list) {
+          const rowKey = key(row);
+          assert.ok(expectedByKey.has(rowKey), 'Unexpected or duplicate approved page row: ' + rowKey);
+          assert.deepEqual(fields(row), expectedByKey.get(rowKey), 'Approved page row differs: ' + rowKey);
+          expectedByKey.delete(rowKey);
+        }
+      }
+      assert.equal(expectedByKey.size, 0, 'Missing approved page rows: ' + endpoint);
+    }
+    await verifyPages('b2b-orders', 100, orders, row => row.order_no, row => [row.biz_date, Number(row.line_count)]);
+    const sourceRows = items.map(item => ({ order_no: item.order_no, source: JSON.parse(item.raw_data) }));
+    await verifyPages('b2b-orders/excel-rows', 100, sourceRows,
+      row => JSON.stringify([row.order_no, String(row.source.values[10])]), row => row.source);
   }
   async function reportSnapshot() {
     const data = await getApi('shop-stats?platform=b2b&currency=auto&rangeDays=all', { allowMissing: live });
@@ -171,17 +213,27 @@ async function main() {
     return console.log(JSON.stringify(result));
   }
   async function verify() {
-    const result = reconcileStoredData(orders, await select(tables[0]), await select(tables[1]), scope);
+    const savedOrders = await select(tables[0]);
+    const savedItems = await select(tables[1]);
+    const scopedOrders = syncApproved ? savedOrders.filter(inApprovedWindow)
+      : merge ? savedOrders.filter(belongsToBatch) : savedOrders;
+    const scopedNos = new Set(scopedOrders.map(order => order.order_no));
+    const scopedItems = syncApproved ? savedItems.filter(item => scopedNos.has(item.order_no))
+      : merge ? savedItems.filter(belongsToBatch) : savedItems;
+    const result = reconcileStoredData(orders, scopedOrders, scopedItems, scope);
     const files = await select(tables[2]);
-    assert.equal(files.length,1);
-    assert.equal(files[0].file_hash,hash);
-    assert.deepEqual(JSON.parse(files[0].source_data),orders.source);
+    if (!merge) assert.equal(files.length,1);
+    const file = files.find(row => row.file_hash === hash);
+    assert.ok(file);
+    assert.deepEqual(JSON.parse(file.source_data),orders.source);
     const [list, rows] = await apiSnapshot();
-    assert.equal(Number(list.total),expected.orders); assert.equal(Number(rows.total),expected.lines);
-    assert.equal(excel.decimalSum([list.summary.quantity]),expected.quantity);
-    assert.equal(excel.decimalSum([list.summary.amount]),expected.amount);
+    assert.equal(Number(list.total),savedOrders.length); assert.equal(Number(rows.total),savedItems.length);
+    assert.equal(excel.decimalSum([list.summary.quantity]),excel.decimalSum(savedOrders.map(order => order.item_count)));
+    assert.equal(excel.decimalSum([list.summary.amount]),excel.decimalSum(savedOrders.map(order => order.total_amount)));
     assert.equal(rows.columns.length,42);
-    assert.equal(rows.files.length,1); assert.equal(rows.files[0].name,sourceName);
+    assert.equal(rows.files.length,files.length);
+    assert.ok(rows.files.some(entry => entry.hash === hash && entry.name === sourceName));
+    if (syncApproved) await verifyApprovedApi();
     return result;
   }
   let inTransaction = false;
@@ -194,6 +246,9 @@ async function main() {
     const [list, rows] = await apiSnapshot();
     const [[counts]] = await c.query('SELECT (SELECT COUNT(*) FROM b2b_orders) AS orders,(SELECT COUNT(*) FROM b2b_order_items) AS line_count');
     assert.equal(Number(list.total),Number(counts.orders)); assert.equal(Number(rows.total),Number(counts.line_count));
+    if (syncApproved && action === 'preflight') {
+      checkExistingCoverage(await select(tables[0]), await select(tables[1]));
+    }
     if (action === 'preflight') return console.log(JSON.stringify({status:'PREFLIGHT_OK',current:counts,expected}));
     stage = 'backup';
     directory = fs.mkdtempSync(path.join(batchDir,'backup-'));
@@ -204,50 +259,79 @@ async function main() {
     for (const table of tables) { before[table] = await select(table,' FOR UPDATE'); write(table + '.json',before[table]); }
     assert.equal(before[tables[0]].length,Number(counts.orders));
     assert.equal(before[tables[1]].length,Number(counts.line_count));
-    const changes = compareSnapshots(before[tables[1]],items,scope);
+    if (syncApproved) checkExistingCoverage(before[tables[0]], before[tables[1]]);
+    const beforeItems = merge ? before[tables[1]].filter(belongsToBatch) : before[tables[1]];
+    const changes = compareSnapshots(beforeItems,items,scope);
     const dates = new Map(before[tables[0]].map(o => [o.order_no,String(o.biz_date).slice(0,10)]));
-    const incomingOrderNumbers = new Set(orders.map(order => order.order_no));
-    for (const {key} of changes.removed) {
-      const [, orderNumber] = JSON.parse(key);
+    const reviewedRemovals = [];
+    for (const removal of changes.removed) {
+      const [, orderNumber, lineNumber] = JSON.parse(removal.key);
       const date = dates.get(orderNumber);
-      const allowedRemoval = orderNumber === allowedMissingOrder && !incomingOrderNumbers.has(orderNumber);
-      assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(date) && (date < scope.window.start || allowedRemoval),
+      assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(date), `Existing row has no valid date: ${orderNumber}`);
+      if (date < scope.window.start) continue;
+      const wholeOrderMissing = !incomingOrderNumbers.has(orderNumber);
+      const manualApproval = orderNumber === allowedMissingOrder && wholeOrderMissing;
+      assert.ok(merge || reviewMissingFromSnapshot === true || manualApproval,
         `Existing in-range row missing from workbook: ${orderNumber}`);
+      removal.reason = manualApproval ? 'approved-order-exception' : 'absent-from-verified-u9-snapshot';
+      reviewedRemovals.push({ orderNumber, lineNumber, date, wholeOrderMissing, reason: removal.reason });
     }
     write('changes.json',changes);
-    const existingCurrencies = new Map(before[tables[0]].map(o => [o.order_no, o.currency]));
+    const beforeOrders = merge ? before[tables[0]].filter(belongsToBatch) : before[tables[0]];
+    const existingCurrencies = new Map(beforeOrders.map(o => [o.order_no, o.currency]));
     const sameCurrencies = orders.length === existingCurrencies.size && orders.every(o => existingCurrencies.get(o.order_no) === o.currency);
-    if (before[tables[2]].length === 1 && before[tables[2]][0].file_hash === hash && sameCurrencies && !changes.changed.length && !changes.removed.length && !changes.added.length) {
+    const hasFile = before[tables[2]].some(file => file.file_hash === hash);
+    if ((merge || before[tables[2]].length === 1) && hasFile && sameCurrencies && !changes.changed.length && !changes.removed.length && !changes.added.length) {
       await c.rollback();
       inTransaction = false;
       await verify();
-      console.log(JSON.stringify({status:'ALREADY_CURRENT', committed, backup:directory, ...expected}));
+      console.log(JSON.stringify({status:'ALREADY_CURRENT', committed, backup:directory, ...expected,
+        ...(syncApproved && {checkedCells: items.length * 42, fullApprovedApiVerified: true})}));
       return;
     }
     write('backup-manifest.json',{source:sourceName,hash,database:process.env.DB_NAME,time:new Date().toISOString(),scope,counts});
-    stage = 'replace';
-    for (const table of [tables[1],tables[0],tables[2]]) {
-      const [result] = await c.query('DELETE FROM ' + table);
-      assert.equal(result.affectedRows,before[table].length);
+    stage = merge ? 'merge' : 'replace';
+    if (merge) {
+      const [result] = await c.query('DELETE FROM b2b_order_items WHERE order_no IN (?)', [[...incomingOrderNumbers]]);
+      assert.equal(result.affectedRows, beforeItems.length);
+    } else {
+      for (const table of [tables[1],tables[0],tables[2]]) {
+        const [result] = await c.query('DELETE FROM ' + table);
+        assert.equal(result.affectedRows,before[table].length);
+      }
     }
-    async function insert(table, columns, records) {
+    async function insert(table, columns, records, update = []) {
+      const onDuplicate = update.length ? ' ON DUPLICATE KEY UPDATE ' + update.map(field =>
+        `${cols([field])}=VALUES(${cols([field])})`).join(',') : '';
       for (let i = 0; i < records.length; i += 100)
-        await c.query('INSERT INTO ' + table + ' (' + cols(columns) + ') VALUES ?', [records.slice(i,i+100)]);
+        await c.query('INSERT INTO ' + table + ' (' + cols(columns) + ') VALUES ?' + onDuplicate, [records.slice(i,i+100)]);
     }
-    await insert(tables[0],excel.ORDER_FIELDS,orders.map(o => excel.ORDER_FIELDS.map(f => o[f] ?? null)));
+    await insert(tables[0],excel.ORDER_FIELDS,orders.map(o => excel.ORDER_FIELDS.map(f => o[f] ?? null)),
+      merge ? excel.ORDER_FIELDS.filter(field => field !== 'order_no') : []);
     const savedOrders = await select(tables[0]);
     const ids = new Map(savedOrders.map(o => [o.order_no,o.id]));
     await insert(tables[1],['order_id',...excel.ITEM_FIELDS],items.map(i => [ids.get(i.order_no),...excel.ITEM_FIELDS.map(f => i[f] ?? null)]));
-    await insert(tables[2],['file_hash','file_name','source_data'],[[hash,sourceName,JSON.stringify(orders.source)]]);
-    const precommit = reconcileStoredData(orders,savedOrders,await select(tables[1]),scope);
+    await insert(tables[2],['file_hash','file_name','source_data'],[[hash,sourceName,JSON.stringify(orders.source)]],
+      merge ? ['file_name','source_data'] : []);
+    const savedItems = await select(tables[1]);
+    if (merge) {
+      for (const [table, after] of [[tables[0], savedOrders], [tables[1], savedItems]]) {
+        const otherRows = rows => rows.filter(row => !belongsToBatch(row)).sort((a, b) => Number(a.id) - Number(b.id));
+        assert.deepEqual(otherRows(after), otherRows(before[table]), 'Unrelated orders must be preserved');
+      }
+    }
+    const precommit = reconcileStoredData(orders,merge ? savedOrders.filter(belongsToBatch) : savedOrders,
+      merge ? savedItems.filter(belongsToBatch) : savedItems,scope);
     write('precommit.json',precommit);
     stage = 'commit';
     await c.commit(); inTransaction = false; committed = true;
     write('committed.json',{committed,...expected});
     stage = 'postcommit';
     const result = await verify();
-    write('verified.json',{committed,liveApiVerified:true,...result});
-    console.log(JSON.stringify({status:'VERIFIED',committed,backup:directory,...expected,checkedCells:items.length*42}));
+    const apiVerification = syncApproved ? { fullApprovedApiVerified: true } : {};
+    write('verified.json',{committed,liveApiVerified:true,...apiVerification,...result,reviewedRemovals});
+    console.log(JSON.stringify({status:'VERIFIED',committed,backup:directory,...expected,checkedCells:items.length*42,
+      ...apiVerification,reviewedRemovals}));
   } catch (error) {
     if (inTransaction) await c.rollback();
     throw error;

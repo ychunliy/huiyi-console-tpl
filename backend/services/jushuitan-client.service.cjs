@@ -155,23 +155,35 @@ function recordId(raw) {
 }
 
 function last90Windows(now) {
-  const today = beijingDayStart(now);
+  return calendarWindows(beijingDayStart(now) - 90 * DAY_MS, beijingDayStart(now) - DAY_MS);
+}
+
+function calendarWindows(first, last) {
   const dayString = (time) => new Date(time).toISOString().slice(0, 10);
   const windows = [];
-  for (let start = today - 90 * DAY_MS; start < today; start += 7 * DAY_MS) {
+  for (let start = first; start <= last; start += 7 * DAY_MS) {
     windows.push({
       start: dayString(start),
-      end: dayString(Math.min(start + 6 * DAY_MS, today - DAY_MS)),
+      end: dayString(Math.min(start + 6 * DAY_MS, last)),
     });
   }
   return windows;
 }
 
+function rolling90Windows(now) {
+  const today = beijingDayStart(now);
+  return calendarWindows(today - 89 * DAY_MS, today);
+}
+
 async function listOrdersForWindow(config, shopId, start, end, {
-  fetchImpl = globalThis.fetch, now = Date.now, delay = sleep, anchorNow = now(),
+  fetchImpl = globalThis.fetch, now = Date.now, delay = sleep, anchorNow = now(), includeToday = false,
 } = {}) {
-  const first = assertFinishedDay(start, anchorNow);
-  const last = assertFinishedDay(end, anchorNow);
+  const localNow = new Date(anchorNow + 8 * 3_600_000).toISOString();
+  const today = beijingDayStart(anchorNow);
+  const dayStart = day => includeToday && day === localNow.slice(0, 10) ? today : assertFinishedDay(day, anchorNow);
+  const first = dayStart(start);
+  const last = dayStart(end);
+  const endTime = last === today ? localNow.slice(11, 19) : '23:59:59';
   if (first > last || last - first > 6 * DAY_MS) throw new Error('每段只能查询连续 1 至 7 天的订单。');
   if (!Number.isSafeInteger(shopId) || shopId <= 0) throw new Error('订单查询店铺 ID 无效。');
   const orders = [];
@@ -184,7 +196,7 @@ async function listOrdersForWindow(config, shopId, start, end, {
       url: ORDERS_URL, label: '订单', fetchImpl, now,
       biz: {
         page_index: page, page_size: 50, shop_id: shopId, date_type: 2, is_get_total: true,
-        modified_begin: `${start} 00:00:00`, modified_end: `${end} 23:59:59`,
+        modified_begin: `${start} 00:00:00`, modified_end: `${end} ${endTime}`,
       },
     });
     const total = data?.data_count;
@@ -198,6 +210,7 @@ async function listOrdersForWindow(config, shopId, start, end, {
     for (const row of rows) {
       const day = typeof row?.order_date === 'string' ? datePattern.exec(row.order_date)?.[1] : null;
       if (shopIdOf(row) !== String(shopId) || !day || day < start || day > end
+        || (day === end && row.order_date.slice(11, 19) > endTime)
         || !Number.isFinite(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day) {
         throw new Error('聚水潭返回订单不在指定店铺或下单日期内，未确认单量。');
       }
@@ -247,4 +260,4 @@ function probeRefundsForDay(config, shopId, day, { fetchImpl = globalThis.fetch,
   });
 }
 
-module.exports = { loadConfig, listShops, shopIdOf, listOrdersForDay, listOrdersForWindow, last90Windows, recordId, probeRefundsForDay };
+module.exports = { loadConfig, listShops, shopIdOf, listOrdersForDay, listOrdersForWindow, last90Windows, rolling90Windows, recordId, probeRefundsForDay };

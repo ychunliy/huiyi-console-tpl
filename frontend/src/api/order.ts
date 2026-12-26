@@ -16,6 +16,7 @@ const orderPlatforms = {
 
 export type OrderPlatform = keyof typeof orderPlatforms
 export const PLATFORM_LABELS: Record<string, string> = orderPlatforms
+export const PAID_ORDER_PLATFORMS = new Set(['all', 'amazon', 'shopify', 'jd', 'douyin', 'tmall'])
 
 export const STATUS_LABELS: Record<string, string> = {
   pending: '待付款',
@@ -24,6 +25,15 @@ export const STATUS_LABELS: Record<string, string> = {
   completed: '已完成',
   cancelled: '已取消',
   other: '其他'
+}
+
+export function orderStatusLabel({ platform, status_code, order_status }: Pick<OrderListItem, 'platform' | 'status_code' | 'order_status'>) {
+  if (status_code === 'paid') {
+    if (platform === 'amazon') return '已授权待发货'
+    if (platform === 'jd' || platform === 'douyin') return '已付款待审核'
+    return '已付款'
+  }
+  return STATUS_LABELS[status_code ?? ''] || order_status || '未知'
 }
 
 export interface OrderListItem {

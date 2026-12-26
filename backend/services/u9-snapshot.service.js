@@ -35,6 +35,7 @@ const snapshotFields = [...inventoryFields, 'DocumentType.Name', 'SaleDepartment
   'SOLines.TotalMoneyFC', 'SOLines.TaxMoneyTC', 'SOLines.TaxMoneyAC', 'SOLines.TaxMoneyFC',
   'SOLines.Memo', 'SOLines.DescFlexField.CombineName',
   'SOLines.SOLineSumInfo.SumRFMoneyAC', 'SOLines.SOLineSumInfo.SumRDMoneyAC',
+  'SOLines.SOLineSumInfo.SumRecMoneyAC', 'SOLines.SOLineSumInfo.SumShipQtyTU',
   ...['', 'SOLines.', 'OrderBy.Customer.'].flatMap(root => Array.from({ length: 30 }, (_, i) =>
     root + 'DescFlexField.PrivateDescSeg' + (i + 1))),
   ...['', 'SOLines.'].flatMap(root => Array.from({ length: 10 }, (_, i) => root + 'DescFlexField.PubDescSeg' + (i + 1)))];

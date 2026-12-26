@@ -7,7 +7,8 @@ exports.getShopStats = async (req, res) => {
     const modules = req.user.modules || [];
     const sources = req.user.role === 'super_admin'
       ? ['orders', 'b2b_orders'] : ['orders', 'b2b_orders'].filter(key => modules.includes(key));
-    if (!sources.length || (options.platform === 'b2b' && !sources.includes('b2b_orders')) ||
+    if (!sources.length || (options.shipping === 'paid' && !sources.includes('orders')) ||
+        (options.platform === 'b2b' && !sources.includes('b2b_orders')) ||
         (options.platform !== 'all' && options.platform !== 'b2b' && !sources.includes('orders'))) {
       return res.status(403).json({ code: 403, message: '没有对应订单的数据访问权限' });
     }

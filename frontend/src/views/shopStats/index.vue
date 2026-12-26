@@ -11,21 +11,36 @@
           <el-option :label="$t('全部平台')" value="all" />
           <el-option v-for="key in report?.platforms" :key="key" :label="platformName(key)" :value="key" />
         </el-select>
-        <el-select v-model="currencyFilter" class="platform-select" :aria-label="$t('金额币种')" :disabled="loading" @change="load">
-          <el-option :label="currency && currencyFilter === 'auto' ? $t('自动') + ' · ' + currency : $t('自动选币种')" value="auto" />
-          <el-option v-for="code in report?.currencies" :key="code" :label="code" :value="code" />
+        <el-select v-model="currencyFilter" class="platform-select" :aria-label="$t('展示币种')"
+          :placeholder="$t('展示币种')" :disabled="loading || !currencyOptions.length" @change="load">
+          <el-option v-for="code in currencyOptions" :key="code" :label="code" :value="code" />
         </el-select>
-        <el-select v-model="shippingFilter" class="platform-select" :aria-label="$t('发货状态')" @change="load">
-          <el-option :label="$t('全部发货状态')" value="all" />
+        <el-select v-model="shippingFilter" class="platform-select" :aria-label="$t('订单状态')" @change="load">
+          <el-option v-if="canFilterBShipping" :label="$t('全部发货状态')" value="all" />
           <el-option :label="$t('已发货')" value="shipped" />
-          <el-option :label="$t('未发货')" value="unshipped" />
+          <el-option v-if="canFilterBShipping" :label="$t('未发货')" value="unshipped" />
+          <el-option v-if="canFilterPaid" :label="$t('已付款')" value="paid" />
         </el-select>
-        <el-radio-group v-model="rangeDays" class="range-switch" @change="load">
-          <el-radio-button value="all">{{ $t('全部时间') }}</el-radio-button>
-          <el-radio-button :value="7">{{ $t("近 7 天") }}</el-radio-button>
-          <el-radio-button :value="30">{{ $t("近 30 天") }}</el-radio-button>
-          <el-radio-button :value="90">{{ $t("近 90 天") }}</el-radio-button>
-        </el-radio-group>
+        <el-popover v-model:visible="datePickerOpen" trigger="click" placement="bottom-start"
+          width="auto" :persistent="false">
+          <template #reference>
+            <el-button class="date-trigger" :aria-label="$t('选择日期') + '：' + dateFilterLabel" :aria-expanded="datePickerOpen">
+              <el-icon><Calendar /></el-icon>
+              <span>{{ dateFilterLabel }}</span>
+              <el-icon><ArrowDown /></el-icon>
+            </el-button>
+          </template>
+          <div class="date-panel" @keydown.esc.stop="datePickerOpen = false">
+            <div class="date-shortcuts">
+              <el-button v-for="{ value, label } in datePresets" :key="value" size="small"
+                :type="dateFilter === value ? 'primary' : 'default'"
+                :aria-pressed="dateFilter === value" @click="setDateFilter(value)">{{ $t(label) }}</el-button>
+            </div>
+            <el-date-picker-panel v-if="datePickerOpen" :model-value="dateRange" type="daterange"
+              value-format="YYYY-MM-DD" :disabled-date="isFutureDate" :border="false" single-panel
+              @update:model-value="setCustomRange" />
+          </div>
+        </el-popover>
       </div>
     </div>
 
@@ -35,27 +50,34 @@
       </el-empty>
       <template v-else-if="report">
         <div class="report-info">
-          <span v-if="report.period.start">{{ report.period.start }} 至 {{ report.period.end }}</span>
-          <span v-if="report.coverage.undatedOrders" class="notice">{{ report.coverage.undatedOrders }} 单无日期，不计入趋势</span>
-          <span>C端 {{ report.coverage.cOrders }} 单 · B端 {{ report.coverage.bOrders }} 单</span>
-          <span v-if="report.coverage.unassignedBOrders" class="notice">B端 {{ report.coverage.unassignedBOrders }} 单未归组，未纳入统计</span>
-          <span v-if="hasSales">{{ currency }} 金额统计 {{ report.totals.amountOrders }} 单</span>
-          <span v-if="report.coverage.unknownCurrencyOrders" class="notice">{{ report.coverage.unknownCurrencyOrders }} 单未标币种，不计金额</span>
+          <span v-if="report.period.start">{{ report.period.start }}<template v-if="report.period.end !== report.period.start"> 至 {{ report.period.end }}</template></span>
+          <span v-if="chartSummary?.coverage.undatedOrders" class="notice">{{ chartSummary.coverage.undatedOrders }} 单无日期，不计入趋势</span>
+          <span v-if="selectedMember || selectedTeam">{{ chartScopeText }} · {{ orderCount(chartOrders) }}</span>
+          <span v-else-if="!showMemberSales">C端 {{ report.coverage.cOrders }} 单 · B端 {{ report.coverage.bOrders }} 单</span>
+          <span v-if="!showMemberSales && report.coverage.unassignedBOrders" class="notice">B端 {{ report.coverage.unassignedBOrders }} 单未归组，未纳入统计</span>
+          <span v-if="hasChartSales">{{ currency }} 金额统计 {{ chartSummary?.totals.amountOrders }} 单</span>
+          <span v-if="exchangeRate && rateDate" :class="{ notice: exchangeRate.status === 'stale' }">
+            {{ exchangeRate.status === 'stale' ? '使用上次可用汇率' : '参考汇率' }}：{{ exchangeRate.source }} · 报价日期 {{ rateDate }}
+          </span>
           <el-popover trigger="click" placement="bottom" :width="310">
             <template #reference><el-button link type="primary">{{ $t('统计口径') }}</el-button></template>
             <div class="report-rules">
               <p>C端按下单日期和店铺统计。B端按业务日期统计，只纳入成功匹配到五个销售组的订单，已核准视为已发货。优先匹配 U9 销售业务员，缺失时取业务员。占比按当前纳入统计的订单总数计算。<template v-if="report.period.previousStart">上期：{{ report.period.previousStart }} 至 {{ report.period.previousEnd }}。</template></p>
-              <p>已发货包含已发货、已完成和B端已核准订单；未发货包含待付款、待发货订单。已取消和其他状态仅在“全部”中显示。</p>
-              <p>只显示当前筛选条件下有可统计金额的币种。币种只影响金额类指标，不换汇。自动选择本期可统计订单最多的币种。销售额统计待发货、已发货、已完成订单，C端取实付，B端取订单总额，客单价按计入金额的单数计算。</p>
-              <p>退款率为有退款金额的订单数 ÷ 全部订单数，B端按退货金额判断。{{ report.coverage.missingRefundOrders }} 单缺少退款金额；全部缺失时显示 —。</p>
+              <p>C端默认统计「已发货」，不含「已完成」。「已付款」单独查看 Shopify 和天猫已付款未发货、亚马逊已完成支付授权待发货、京东和抖音已付款待审核，不含B端。B端「已发货」含已发货、已完成和已核准；「未发货」含待付款、待发货。</p>
+              <p>全部平台默认显示 CNY，也可选本期实际参与金额统计的币种。切换展示币种不会过滤订单。本期与上期按同一份最新市场参考汇率折算；历史报表金额也会随汇率变化，财务对账以原始订单金额为准。</p>
+              <p>C端按可核实的实付统计，不把支付授权或应付金额当实付；B端销售额取订单总额及对应的核算币种。客单价按计入金额的单数计算。缺少原币种或汇率时，不展示该期的金额汇总。</p>
+              <p>退款率为有退款金额的订单数 ÷ 当前范围内的订单数，B端按退货金额判断。{{ chartSummary?.coverage.missingRefundOrders ?? 0 }} 单缺少退款金额；全部缺失时显示 —。</p>
             </div>
           </el-popover>
           <el-checkbox v-if="platformFilter !== 'b2b'" v-model="performanceOnly" @change="load">C端金额仅计业绩单</el-checkbox>
         </div>
-        <el-empty v-if="!totalOrders" :description="$t('当前筛选条件下暂无订单')" />
+        <div v-if="rateNotices.length" class="report-fx-notice" role="status">
+          <div v-for="notice in rateNotices" :key="notice">{{ notice }}</div>
+        </div>
+        <el-empty v-if="!totalOrders && !(platformFilter === 'b2b' && report.salesDetails)" :description="$t('当前筛选条件下暂无订单')" />
         <template v-else>
           <!-- KPI -->
-          <div class="kpi-grid">
+          <div v-if="chartSummary" class="kpi-grid">
             <div v-for="k in kpis" :key="k.key" class="kpi-card">
               <div class="kpi-top">
                 <span class="kpi-label">{{ $t(k.label) }}</span>
@@ -81,18 +103,64 @@
               <header class="panel-head group-head">
                 <div>
                   <h3>{{ $t(performanceTitle) }}</h3>
-                  <p class="panel-desc">{{ groupSummary }} · {{ bySales ? currency + ' · ' + $t('按销售额排序') : $t('按订单数') }}</p>
+                  <p class="panel-desc">{{ rankingSummary }}</p>
                 </div>
-                <div v-if="hasSales" class="metric-switch">
-                  <button type="button" class="metric-orders" :class="{ active: !bySales }" :aria-pressed="!bySales" @click="rankingMetric = 'orders'">{{ $t('订单量') }}</button>
-                  <button type="button" class="metric-sales" :class="{ active: bySales }" :aria-pressed="bySales" @click="rankingMetric = 'sales'">{{ $t('销售额') }}</button>
+                <div v-if="hasSales || platformFilter === 'b2b'" class="metric-switch">
+                  <button type="button" class="metric-orders" :class="{ active: !bySales && !showMemberSales }"
+                    :aria-pressed="!bySales && !showMemberSales" @click="setRankingMetric('orders')">{{ $t('订单量') }}</button>
+                  <button v-if="hasSales" type="button" class="metric-sales" :class="{ active: bySales }"
+                    :aria-pressed="bySales" @click="setRankingMetric('sales')">{{ $t('销售额') }}</button>
+                  <button v-if="platformFilter === 'b2b'" type="button" class="metric-orders" :class="{ active: showMemberSales }"
+                    :aria-pressed="showMemberSales" @click="setRankingMetric('members')">{{ $t('个人销售') }}</button>
                 </div>
               </header>
-              <div class="shop-list" :class="{ 'teams-only': teamsOnly && !bySales }">
+              <div v-if="isSalesScope" class="sales-filters">
+                <el-select v-model="teamFilter" filterable :aria-label="$t('销售组')" @change="changeSalesTeam">
+                  <el-option :label="$t('全部销售组')" value="" />
+                  <el-option v-for="team in groups" :key="team.id" :label="team.shopName" :value="team.id" :disabled="team.pending" />
+                </el-select>
+                <el-select v-if="showMemberSales" :model-value="selectedMember?.key ?? ''" filterable
+                  :aria-label="$t('个人销售')" :placeholder="$t('暂无可统计成员')" :disabled="!memberSales.length" @change="selectMember">
+                  <el-option v-for="member in memberSales" :key="member.key"
+                    :label="selectedTeam ? member.name : member.name + ' · ' + member.teamName" :value="member.key" />
+                </el-select>
+              </div>
+              <div v-if="showMemberSales" class="shop-list member-panel">
+                <table v-if="memberSales.length" :aria-label="$t('个人销售')">
+                  <thead>
+                    <tr>
+                      <th scope="col">{{ $t('姓名') }}</th>
+                      <th scope="col">{{ $t('销售组') }}</th>
+                      <th scope="col">{{ $t('订单量') }}</th>
+                      <th scope="col">{{ $t('销售额') }}{{ currency ? ' · ' + currency : '' }}</th>
+                      <th scope="col">{{ $t('平均客单价') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="member in memberSales" :key="member.key" :class="{ 'is-selected': selectedMember?.key === member.key }">
+                      <th scope="row">
+                        <button v-if="report.salesDetails" type="button" class="scope-link"
+                          :aria-pressed="selectedMember?.key === member.key" @click="selectMember(member.key)">{{ member.name }}</button>
+                        <template v-else>{{ member.name }}</template>
+                      </th>
+                      <td>{{ member.teamName }}</td>
+                      <td>{{ member.orders.toLocaleString(locale) }}</td>
+                      <td>{{ formatMoney(member.sales) }}</td>
+                      <td>{{ formatMoney(member.avgValue) }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <p v-else class="member-empty">{{ $t('暂无可统计成员') }}</p>
+              </div>
+              <div v-else class="shop-list" :class="{ 'teams-only': teamsOnly && !bySales }">
                 <div v-for="(s, i) in shopStats" :key="s.id" class="shop-row">
                   <span class="rank" :class="{ 'is-top': i < 3 && !s.pending && (!bySales || s.sales !== null) }">{{ s.pending || (bySales && s.sales === null) ? '—' : i + 1 }}</span>
                   <div class="shop-meta">
-                    <div class="shop-name" :title="s.shopName">{{ s.shopName }}</div>
+                    <div class="shop-name" :title="s.shopName">
+                      <button v-if="platformFilter === 'b2b' && report.salesDetails && !s.pending" type="button" class="scope-link"
+                        :aria-pressed="selectedTeam?.id === s.id" @click="selectTeam(s.id)">{{ s.shopName }}</button>
+                      <template v-else>{{ s.shopName }}</template>
+                    </div>
                     <div v-if="!teamsOnly || bySales" class="shop-sub">
                       <span v-if="!teamsOnly" class="platform-chip" :style="{ color: s.color, background: s.colorSoft }">{{ s.platformLabel }}</span>
                       <span v-if="bySales && !s.pending">{{ s.orders.toLocaleString(locale) }} {{ $t('单') }}</span>
@@ -108,7 +176,7 @@
                   <div v-if="s.pending" class="shop-sales order-share">{{ $t('待同步') }}</div>
                   <div v-else class="shop-sales">
                     <div class="value">{{ bySales ? formatMoney(s.sales) : s.orders.toLocaleString(locale) + ' ' + $t('单') }}</div>
-                    <div v-if="!bySales" class="order-share">{{ (s.orders / totalOrders * 100).toFixed(1) }}%</div>
+                    <div v-if="!bySales" class="order-share">{{ (s.orders / (totalOrders || 1) * 100).toFixed(1) }}%</div>
                     <div v-else-if="s.salesDelta !== null" class="delta" :class="s.salesDelta >= 0 ? 'up' : 'down'">
                       {{ s.salesDelta === 0 ? '' : s.salesDelta > 0 ? '▲' : '▼' }} {{ Math.abs(s.salesDelta).toFixed(1) }}%
                     </div>
@@ -119,9 +187,13 @@
 
             <section class="panel span-4">
               <header class="panel-head">
-                <h3>{{ $t("订单状态分布") }}</h3>
+                <div>
+                  <h3>{{ $t("订单状态分布") }}</h3>
+                  <p v-if="isSalesScope" class="panel-desc">{{ chartScopeText }}</p>
+                </div>
               </header>
-              <div class="donut-wrap">
+              <el-empty v-if="showMemberSales && !selectedMember" :description="$t('暂无可统计成员')" :image-size="72" />
+              <div v-else class="donut-wrap">
                 <svg class="donut" viewBox="0 0 160 160" @pointermove="hoverDonut" @pointerleave="clearHover">
                   <g transform="rotate(-90 80 80)">
                     <circle cx="80" cy="80" r="58" fill="none" stroke="#f1f5f9" stroke-width="20" />
@@ -133,7 +205,7 @@
                       :stroke-dasharray="seg.dash" :stroke-dashoffset="seg.offset"
                     />
                   </g>
-                  <text x="80" y="76" text-anchor="middle" class="donut-num">{{ totalOrders }}</text>
+                  <text x="80" y="76" text-anchor="middle" class="donut-num">{{ chartOrders }}</text>
                   <text x="80" y="97" text-anchor="middle" class="donut-cap">{{ $t("总订单") }}</text>
                 </svg>
                 <ul class="donut-legend">
@@ -155,25 +227,26 @@
               <header class="panel-head">
                 <div>
                   <h3>{{ $t("订单趋势") }}</h3>
-                  <p class="panel-desc">{{ trendScope }} · {{ platformScopeText }}{{ $t("合计") }}{{ metric === 'sales' && currency ? ' · ' + currency : '' }}</p>
+                  <p class="panel-desc">{{ trendScope }} · {{ chartScopeText }}{{ metric === 'sales' && currency ? ' · ' + currency : '' }}</p>
                 </div>
                 <div class="metric-switch">
                   <button
                     type="button"
                     class="metric-orders"
                     :class="{ active: metric === 'orders' }"
-                    @click="metric = 'orders'"
+                    @click="setTrendMetric('orders')"
                   ><span class="metric-dot"></span>{{ $t("订单量") }}</button>
                   <button
                     type="button"
                     class="metric-sales"
                     :class="{ active: metric === 'sales' }"
-                    @click="metric = 'sales'"
+                    @click="setTrendMetric('sales')"
                   ><span class="metric-dot"></span>{{ $t("销售额") }}</button>
                 </div>
               </header>
-              <el-empty v-if="!trend.length" :description="$t('暂无带日期的订单')" :image-size="72" />
-              <el-empty v-else-if="metric === 'sales' && !hasSales" :description="noSales" :image-size="72" />
+              <el-empty v-if="!chartOrders" :description="$t('当前筛选条件下暂无订单')" :image-size="72" />
+              <el-empty v-else-if="!trend.length" :description="$t('暂无带日期的订单')" :image-size="72" />
+              <el-empty v-else-if="metric === 'sales' && !hasChartSales" :description="noSales" :image-size="72" />
               <div v-else class="chart-body">
                 <svg class="chart-svg" viewBox="0 0 760 260" preserveAspectRatio="xMidYMid meet"
                   @pointermove="hoverTrend($event, 'trend')" @pointerleave="clearHover">
@@ -214,10 +287,14 @@
 
             <section class="panel span-5">
               <header class="panel-head">
-                <h3>{{ $t("收货地区 TOP 6") }}</h3>
+                <div>
+                  <h3>{{ $t("收货地区 TOP 6") }}</h3>
+                  <p v-if="isSalesScope" class="panel-desc">{{ chartScopeText }}</p>
+                </div>
                 <span class="panel-hint">{{ $t("按订单数") }}</span>
               </header>
-              <ul class="region-list">
+              <el-empty v-if="!topRegions.length" :description="$t('当前筛选条件下暂无订单')" :image-size="72" />
+              <ul v-else class="region-list">
                 <li v-for="r in topRegions" :key="r.name">
                   <span class="rg-name" :title="r.name">{{ r.name }}</span>
                   <div class="rg-track">
@@ -234,10 +311,15 @@
           <div class="chart-row">
             <section class="panel span-7">
               <header class="panel-head">
-                <h3>{{ $t(groupTrendTitle) }}</h3>
-                <span class="panel-hint">{{ trendScope }}</span>
+                <div>
+                  <h3>{{ $t(groupTrendTitle) }}</h3>
+                  <p v-if="isSalesScope" class="panel-desc">{{ chartScopeText }}</p>
+                </div>
+                <span class="panel-hint">{{ trendScope }}<template v-if="multiBySales"> · {{ currency }}</template></span>
               </header>
-              <el-empty v-if="!trend.length" :description="$t('暂无带日期的订单')" :image-size="72" />
+              <el-empty v-if="!chartOrders" :description="$t('当前筛选条件下暂无订单')" :image-size="72" />
+              <el-empty v-else-if="!trend.length" :description="$t('暂无带日期的订单')" :image-size="72" />
+              <el-empty v-else-if="multiBySales && !hasChartSales" :description="noSales" :image-size="72" />
               <div v-else class="chart-body">
                 <svg class="chart-svg" viewBox="0 0 760 260" preserveAspectRatio="xMidYMid meet"
                   @pointermove="hoverTrend($event, 'multi')" @pointerleave="clearHover">
@@ -274,10 +356,13 @@
 
             <section class="panel span-5">
               <header class="panel-head">
-                <h3>{{ $t("客单价分布") }}</h3>
+                <div>
+                  <h3>{{ $t("客单价分布") }}</h3>
+                  <p v-if="isSalesScope" class="panel-desc">{{ chartScopeText }}</p>
+                </div>
                 <span class="panel-hint">{{ currency }} {{ $t('按订单金额分档') }}</span>
               </header>
-              <el-empty v-if="!hasSales" :description="noSales" :image-size="72" />
+              <el-empty v-if="!hasChartSales" :description="noSales" :image-size="72" />
               <div v-else class="price-chart">
                 <div class="price-bars">
                   <div v-for="b in priceBands" :key="b.label" class="price-item"
@@ -313,26 +398,90 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
+import { ArrowDown, Calendar } from '@element-plus/icons-vue'
 import { isAxiosError } from 'axios'
 import { locale, t } from '@/i18n'
-import { PLATFORM_LABELS, STATUS_LABELS } from '@/api/order'
+import { PAID_ORDER_PLATFORMS, PLATFORM_LABELS, STATUS_LABELS } from '@/api/order'
+import { hasModule } from '@/utils/access'
 import { getShopStats, type ShopStatsData, type ShippingFilter, type StatsRange } from '@/api/shopStats'
 
-const rangeDays = ref<StatsRange>('all')
+const datePresets: { value: StatsRange; label: string }[] = [
+  { value: 'all', label: '全部时间' },
+  { value: 7, label: '近 7 天' },
+  { value: 30, label: '近 30 天' },
+  { value: 90, label: '近 90 天' }
+]
+type DateFilter = StatsRange | [string, string]
+const dateFilter = ref<DateFilter>('all')
+const datePickerOpen = ref(false)
+const dateRange = computed(() => Array.isArray(dateFilter.value) ? dateFilter.value : null)
+const dateFilterLabel = computed(() => {
+  const value = dateFilter.value
+  if (!Array.isArray(value)) return t(datePresets.find(preset => preset.value === value)?.label ?? '全部时间')
+  return value[0] === value[1] ? value[0] : `${value[0]} ${t('至')} ${value[1]}`
+})
 const platformFilter = ref('all')
-const currencyFilter = ref('auto')
-const shippingFilter = ref<ShippingFilter>('all')
+const currencyFilter = ref('CNY')
+const bShippingFilter = ref<Exclude<ShippingFilter, 'paid'>>('all')
+const cShippingFilter = ref<'shipped' | 'paid'>('shipped')
 const performanceOnly = ref(false)
 const metric = ref<'orders' | 'sales'>('orders')
-const rankingMetric = ref<'orders' | 'sales'>()
+type RankingMetric = 'orders' | 'sales' | 'members'
+const rankingMetric = ref<RankingMetric>()
+const teamFilter = ref('')
+const memberFilter = ref('')
 const report = shallowRef<ShopStatsData>()
 const loading = ref(true)
 const errorMessage = ref('')
 let pending: AbortController | undefined
+const currencyOptions = computed(() => {
+  const codes = report.value?.currencies ?? []
+  return platformFilter.value === 'all' ? ['CNY', ...codes.filter(code => code !== 'CNY')] : codes
+})
+
+const canFilterBShipping = computed(() => platformFilter.value === 'b2b' ||
+  (platformFilter.value === 'all' && hasModule('b2b_orders') && (report.value?.platforms.includes('b2b') ?? true)))
+const canFilterPaid = computed(() => hasModule('orders') && PAID_ORDER_PLATFORMS.has(platformFilter.value))
+const shippingFilter = computed<ShippingFilter>({
+  get: () => canFilterPaid.value && cShippingFilter.value === 'paid' ? 'paid'
+    : canFilterBShipping.value ? bShippingFilter.value : 'shipped',
+  set: value => {
+    cShippingFilter.value = value === 'paid' ? 'paid' : 'shipped'
+    if (value !== 'paid' && canFilterBShipping.value) bShippingFilter.value = value
+  }
+})
+
+const beijingDay = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit'
+})
+function isFutureDate(date: Date) {
+  const parts = beijingDay.formatToParts(new Date())
+  const year = Number(parts.find(part => part.type === 'year')?.value)
+  const month = Number(parts.find(part => part.type === 'month')?.value)
+  const day = Number(parts.find(part => part.type === 'day')?.value)
+  return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) > Date.UTC(year, month - 1, day)
+}
+
+function setDateFilter(value: DateFilter) {
+  datePickerOpen.value = false
+  if (dateFilter.value === value || (Array.isArray(value) && value[0] === dateRange.value?.[0] && value[1] === dateRange.value?.[1])) return
+  dateFilter.value = value
+  void load()
+}
+
+function setCustomRange(value: unknown) {
+  if (Array.isArray(value) && value.length === 2 && typeof value[0] === 'string' && typeof value[1] === 'string') {
+    setDateFilter([value[0], value[1]])
+  }
+}
 
 function changePlatform() {
   rankingMetric.value = undefined
-  currencyFilter.value = 'auto'
+  teamFilter.value = ''
+  memberFilter.value = ''
+  if (platformFilter.value === 'b2b') metric.value = 'orders'
+  currencyFilter.value = platformFilter.value === 'all' ? 'CNY' : ''
+  if (!canFilterPaid.value) cShippingFilter.value = 'shipped'
   load()
 }
 
@@ -343,17 +492,31 @@ async function load() {
   pending = controller
   loading.value = true
   errorMessage.value = ''
+  const date = dateFilter.value
+  const [startDate, endDate] = Array.isArray(date) ? date : []
   try {
     const { data } = await getShopStats({
-      rangeDays: rangeDays.value, platform: platformFilter.value, currency: currencyFilter.value,
-      shipping: shippingFilter.value, performanceOnly: performanceOnly.value ? '1' : '0'
+      ...(Array.isArray(date) ? { startDate: date[0], endDate: date[1] } : { rangeDays: date }),
+      platform: platformFilter.value,
+      ...(currencyFilter.value ? { currency: currencyFilter.value } : {}),
+      shipping: shippingFilter.value,
+      performanceOnly: performanceOnly.value ? '1' : '0'
     }, controller.signal)
     if (controller.signal.aborted) return
     if (data.code !== 200 || !data.data) throw new Error('Invalid report')
-    if (currencyFilter.value !== 'auto' && !data.data.currencies.includes(currencyFilter.value)) {
-      currencyFilter.value = 'auto'
+    if (startDate && endDate && (data.data.rangeDays === 'all' || data.data.period.start !== startDate || data.data.period.end !== endDate)) {
+      throw new Error('Requested date range not returned')
     }
+    if (platformFilter.value === 'b2b' && !data.data.salesDetails) {
+      throw new Error('B2B report does not include sales details')
+    }
+    currencyFilter.value = data.data.selectedCurrency ?? (platformFilter.value === 'all' ? 'CNY' : '')
     report.value = data.data
+    if (teamFilter.value && !selectedTeam.value) {
+      teamFilter.value = ''
+      memberFilter.value = ''
+    }
+    if (showMemberSales.value) memberFilter.value = selectedMember.value?.key ?? ''
     if (!hasSales.value) metric.value = 'orders'
   } catch (error) {
     if (controller.signal.aborted) return
@@ -362,16 +525,55 @@ async function load() {
     if (!controller.signal.aborted) loading.value = false
   }
 }
-onMounted(load)
-onUnmounted(() => pending?.abort())
+let refreshTimer: number | undefined
+let active = false
+async function refreshWhileOpen(first = false) {
+  if (first || (!loading.value && !document.hidden)) await load()
+  if (active) refreshTimer = window.setTimeout(() => void refreshWhileOpen(), 60 * 60 * 1000)
+}
+onMounted(() => {
+  active = true
+  void refreshWhileOpen(true)
+})
+onUnmounted(() => {
+  active = false
+  window.clearTimeout(refreshTimer)
+  pending?.abort()
+})
 
 const platformName = (key: string) => key === 'b2b' ? t('B端订单') : t(PLATFORM_LABELS[key] || key)
 const platformScopeText = computed(() => platformFilter.value === 'all' ? t('全部平台') : platformName(platformFilter.value))
 const currency = computed(() => report.value?.selectedCurrency || '')
 const totalOrders = computed(() => report.value?.totals.orders ?? 0)
-const hasSales = computed(() => !!report.value?.totals.amountOrders)
+const hasSales = computed(() => report.value?.totals.sales != null)
+const exchangeRate = computed(() => report.value?.exchangeRate)
+const rateDate = computed(() => {
+  const fx = exchangeRate.value
+  if (!fx?.quoteDateFrom) return ''
+  return fx.quoteDateTo && fx.quoteDateTo !== fx.quoteDateFrom
+    ? fx.quoteDateFrom + ' 至 ' + fx.quoteDateTo : fx.quoteDateFrom
+})
+const rateNotices = computed(() => {
+  const fx = exchangeRate.value
+  if (!fx) return []
+  const notices = []
+  if (fx.status === 'unavailable') notices.push('暂时无法获取参考汇率。')
+  for (const [period, blocked] of [['本期', fx.current], ['上期', fx.previous]] as const) {
+    if (!blocked.incomplete) continue
+    const details = []
+    if (blocked.missingCurrencyOrders) details.push(`${blocked.missingCurrencyOrders} 单未标原币种`)
+    if (blocked.missingRateOrders) {
+      const pairs = blocked.missingCurrencies.map(code => code + '→' + currency.value).join('、')
+      details.push(`${blocked.missingRateOrders} 单无法换算${pairs ? '（' + pairs + '）' : ''}`)
+    }
+    notices.push(`${period}${details.join('，')}，${period === '本期' ? '金额暂不显示' : '金额环比暂不显示'}，订单数不受影响。`)
+  }
+  return notices
+})
 const noSales = computed(() => {
-  if (report.value?.coverage.unknownCurrencyOrders === totalOrders.value) return t('本期订单均未标注币种，无法统计金额')
+  if (!chartOrders.value) return t('当前筛选条件下暂无订单')
+  if (exchangeRate.value?.current.incomplete) return '缺少订单币种或汇率，暂不显示金额'
+  if (chartOrders.value && chartSummary.value?.coverage.unknownCurrencyOrders === chartOrders.value) return t('本期订单均未标注币种，无法统计金额')
   return [currency.value, t('当前条件下没有可统计金额的订单')].filter(Boolean).join(' · ')
 })
 const money = computed(() => new Intl.NumberFormat(locale.value, {
@@ -379,13 +581,13 @@ const money = computed(() => new Intl.NumberFormat(locale.value, {
 }))
 const formatMoney = (value: number | null) => value === null ? '—' : money.value.format(value)
 const kpis = computed(() => {
-  if (!report.value) return []
-  const { totals, deltas } = report.value
+  if (!chartSummary.value) return []
+  const { totals, deltas } = chartSummary.value
   return [
-    { key: 'orders', label: '订单总数', value: totals.orders.toLocaleString(locale.value), suffix: t('单'), color: '#3b82f6', delta: deltas.orders },
-    { key: 'sales', label: '销售额', value: formatMoney(totals.sales), suffix: currency.value, color: '#10b981', delta: deltas.sales },
-    { key: 'aov', label: '平均客单价', value: formatMoney(totals.aov), suffix: currency.value, color: '#8b5cf6', delta: deltas.aov },
-    { key: 'refund', label: '退款率', value: totals.refundRate?.toFixed(1) ?? '—', suffix: totals.refundRate === null ? '' : '%', color: '#f59e0b', delta: deltas.refundRate }
+    { key: 'orders', label: '订单总数', value: totals.orders.toLocaleString(locale.value), suffix: t('单'), color: '#3b82f6', delta: deltas?.orders ?? null },
+    { key: 'sales', label: '销售额', value: formatMoney(totals.sales), suffix: totals.sales === null ? '' : currency.value, color: '#10b981', delta: deltas?.sales ?? null },
+    { key: 'aov', label: '平均客单价', value: formatMoney(totals.aov), suffix: totals.aov === null ? '' : currency.value, color: '#8b5cf6', delta: deltas?.aov ?? null },
+    { key: 'refund', label: '退款率', value: totals.refundRate?.toFixed(1) ?? '—', suffix: totals.refundRate === null ? '' : '%', color: '#f59e0b', delta: deltas?.refundRate ?? null }
   ]
 })
 const deltaClass = (k: { key: string; delta: number | null }) => {
@@ -399,10 +601,11 @@ const STATUS_COLORS: Record<string, string> = {
 const CIRC = 2 * Math.PI * 58
 const statusSegments = computed(() => {
   let offset = 0
-  return (report.value?.statuses ?? []).map(({ key, count }) => {
-    const fraction = count / (totalOrders.value || 1)
+  const paidOnly = shippingFilter.value === 'paid'
+  return (chartSummary.value?.statuses ?? []).filter(({ key }) => paidOnly ? key === 'paid' : canFilterBShipping.value || key === 'shipped').map(({ key, count }) => {
+    const fraction = count / (chartOrders.value || 1)
     const segment = {
-      key, label: STATUS_LABELS[key] || key, color: STATUS_COLORS[key], count,
+      key, label: key === 'paid' && paidOnly ? '已付款' : STATUS_LABELS[key] || key, color: STATUS_COLORS[key], count,
       percent: (fraction * 100).toFixed(1), dash: `${fraction * CIRC} ${CIRC}`, offset: -offset
     }
     offset += fraction * CIRC
@@ -415,14 +618,81 @@ const groups = computed(() => report.value?.shopStats ?? [])
 const teamCount = computed(() => groups.value.filter(group => group.platform === 'b2b').length)
 const storeCount = computed(() => groups.value.length - teamCount.value)
 const teamsOnly = computed(() => teamCount.value > 0 && !storeCount.value)
-const performanceTitle = computed(() => teamsOnly.value ? '销售组表现' : teamCount.value ? '店铺与销售组表现' : '店铺表现')
-const groupTrendTitle = computed(() => teamsOnly.value ? '各销售组订单趋势' : teamCount.value ? '店铺与销售组订单趋势' : '各店铺订单趋势')
+const performanceTitle = computed(() => showMemberSales.value ? '个人销售' : teamsOnly.value ? '销售组表现' : teamCount.value ? '店铺与销售组表现' : '店铺表现')
+const groupTrendTitle = computed(() => {
+  if (isSalesScope.value) {
+    if (showMemberSales.value) return multiBySales.value ? '个人销售趋势' : '个人订单趋势'
+    if (multiBySales.value) return '销售组销售额趋势'
+  }
+  return teamsOnly.value ? '各销售组订单趋势' : teamCount.value ? '店铺与销售组订单趋势' : '各店铺订单趋势'
+})
 const groupSummary = computed(() => [
   storeCount.value && storeCount.value + ' ' + t('家店铺'),
   teamCount.value && teamCount.value + ' ' + t('个销售组')
 ].filter(Boolean).join(' · '))
 // 混合展示时默认按订单量比较，避免缺少币种的销售组在销售额榜单上没有排名。
 const bySales = computed(() => hasSales.value && (rankingMetric.value ?? (teamCount.value ? 'orders' : 'sales')) === 'sales')
+const showMemberSales = computed(() => platformFilter.value === 'b2b' && rankingMetric.value === 'members')
+const isSalesScope = computed(() => platformFilter.value === 'b2b' && !!report.value?.salesDetails)
+const selectedTeam = computed(() => isSalesScope.value ? groups.value.find(team => !team.pending && team.id === teamFilter.value) : undefined)
+const memberSales = computed(() => (selectedTeam.value ? [selectedTeam.value] : groups.value).flatMap(team => team.pending ? [] : (team.members ?? []).map(member => ({
+  ...member, key: JSON.stringify([team.id, member.name]), teamName: team.shopName, teamId: team.id
+}))).sort((a, b) => (b.sales ?? -Infinity) - (a.sales ?? -Infinity) || b.orders - a.orders || a.name.localeCompare(b.name, locale.value)))
+const selectedMember = computed(() => {
+  if (!isSalesScope.value || !showMemberSales.value) return
+  return memberSales.value.find(member => member.key === memberFilter.value) ??
+    memberSales.value.find(member => member.orders > 0) ?? memberSales.value[0]
+})
+const chartSummary = computed(() => {
+  const data = report.value
+  const member = selectedMember.value
+  const team = selectedTeam.value
+  if (showMemberSales.value) return member ? data?.salesDetails?.[member.teamId]?.members[member.name] : undefined
+  if (team) return data?.salesDetails?.[team.id]?.summary
+  return data
+})
+const chartOrders = computed(() => chartSummary.value?.totals.orders ?? 0)
+const hasChartSales = computed(() => chartSummary.value?.totals.sales != null)
+const chartScopeText = computed(() => {
+  const member = selectedMember.value
+  if (member) return member.teamName + ' · ' + member.name
+  if (showMemberSales.value) return t('暂无可统计成员')
+  if (selectedTeam.value) return selectedTeam.value.shopName
+  if (isSalesScope.value) return t('全部销售组')
+  return platformScopeText.value + t('合计')
+})
+const multiBySales = computed(() => isSalesScope.value && metric.value === 'sales')
+
+function setRankingMetric(value: RankingMetric) {
+  if (value !== 'members' && selectedMember.value) teamFilter.value = selectedMember.value.teamId
+  rankingMetric.value = value
+  memberFilter.value = value === 'members' ? selectedMember.value?.key ?? '' : ''
+  if (platformFilter.value === 'b2b') {
+    setTrendMetric(value === 'sales' || (value === 'members' && hasChartSales.value) ? 'sales' : 'orders')
+  } else clearHover()
+}
+function setTrendMetric(value: 'orders' | 'sales') {
+  metric.value = value
+  clearHover()
+}
+function changeSalesTeam() {
+  memberFilter.value = ''
+  if (showMemberSales.value) memberFilter.value = selectedMember.value?.key ?? ''
+  clearHover()
+}
+function selectTeam(id: string) {
+  teamFilter.value = teamFilter.value === id ? '' : id
+  changeSalesTeam()
+}
+function selectMember(key: string) {
+  memberFilter.value = key
+  clearHover()
+}
+
+const rankingSummary = computed(() => {
+  const byAmount = showMemberSales.value ? memberSales.value.some(member => member.sales !== null) : bySales.value
+  return [groupSummary.value, byAmount && currency.value, t(byAmount ? '按销售额排序' : '按订单数')].filter(Boolean).join(' · ')
+})
 const shopStats = computed(() => {
   const shops = bySales.value ? groups.value : [...groups.value].sort((a, b) => b.orders - a.orders || a.id.localeCompare(b.id))
   const ids = shops.map(shop => shop.id).sort()
@@ -481,10 +751,15 @@ const niceMax = (v: number) => {
 }
 
 const metricColor = computed(() => metric.value === 'orders' ? '#3b82f6' : '#10b981')
-const trend = computed(() => report.value?.trend ?? [])
+const trend = computed(() => chartSummary.value?.trend ?? [])
 const trendScope = computed(() => {
   const data = report.value
   if (!data) return ''
+  if (dateRange.value?.length && data.period.start && data.period.end) {
+    const { start, end } = data.period
+    if (start === end) return start
+    return `${start} ${t('至')} ${end}${data.trendUnit === 'month' ? ' · ' + t('按月') : ''}`
+  }
   if (data.rangeDays !== 'all') return data.rangeDays + ' ' + t('天')
   return t('全部时间') + ' · ' + (data.trendUnit === 'month' ? t('按月') : t('按天'))
 })
@@ -508,30 +783,44 @@ const trendXLabels = computed(() => {
     return { x: trendPoints.value[index].x, label: report.value?.trendUnit === 'month' ? days[index].date : days[index].date.slice(5) }
   })
 })
-const multiMax = computed(() => axisMax(shopStats.value.map(shop => Math.max(...shop.trendValues))))
-const multiYLabels = computed(() => yLabels(multiMax.value))
-const multiSeries = computed(() => shopStats.value.filter(shop => !shop.pending).map(shop => {
-  const points = toPoints(shop.trendValues, multiMax.value)
-  const platform = shop.platform === 'shopify' ? t('独立站') : shop.platformLabel
-  const label = teamsOnly.value || shop.shopName.includes(platform) ? shop.shopName : `${shop.shopName}（${platform}）`
-  return {
-    id: shop.id, color: shop.color, label, title: `${shop.platformLabel} · ${shop.shopName}`,
-    points, orders: shop.orders, values: shop.trendValues,
-    path: smoothPath(points), point: points.length === 1 ? points[0] : null
+const multiData = computed(() => {
+  const details = report.value?.salesDetails
+  const valuesFor = (data: ShopStatsData['trend']) => data.map(day => multiBySales.value ? day.sales ?? 0 : day.orders)
+  if (isSalesScope.value && showMemberSales.value && details) {
+    const member = selectedMember.value, summary = chartSummary.value
+    if (!member || !summary || !member.orders || (multiBySales.value && member.sales === null)) return []
+    return [{ id: member.key, color: metricColor.value, label: member.name, title: chartScopeText.value,
+      orders: member.orders, sales: member.sales, values: valuesFor(summary.trend) }]
   }
+  return shopStats.value.filter(shop => !shop.pending && (!selectedTeam.value || shop.id === selectedTeam.value.id) &&
+    (!multiBySales.value || shop.sales !== null)).map(shop => {
+    const platform = shop.platform === 'shopify' ? t('独立站') : shop.platformLabel
+    const label = teamsOnly.value || shop.shopName.includes(platform) ? shop.shopName : `${shop.shopName}（${platform}）`
+    return {
+      id: shop.id, color: shop.color, label, title: `${shop.platformLabel} · ${shop.shopName}`,
+      orders: shop.orders, sales: shop.sales,
+      values: multiBySales.value && details ? valuesFor(details[shop.id].summary.trend) : shop.trendValues
+    }
+  })
+})
+const multiMax = computed(() => axisMax(multiData.value.map(series => Math.max(...series.values))))
+const multiYLabels = computed(() => yLabels(multiMax.value))
+const multiSeries = computed(() => multiData.value.map(series => {
+  const points = toPoints(series.values, multiMax.value)
+  return { ...series, points, path: smoothPath(points), point: points.length === 1 ? points[0] : null }
 }))
 const topRegions = computed(() => {
-  const regions = report.value?.topRegions ?? []
+  const regions = chartSummary.value?.topRegions ?? []
   return regions.map(({ name, count }) => ({
-    name, count, pct: count / regions[0].count * 100, share: (count / totalOrders.value * 100).toFixed(1)
+    name, count, pct: count / regions[0].count * 100, share: (count / (chartOrders.value || 1) * 100).toFixed(1)
   }))
 })
 const priceBands = computed(() => {
-  const bands = report.value?.priceBands ?? []
+  const bands = chartSummary.value?.priceBands ?? []
   const max = Math.max(...bands.map(b => b.count), 1)
   return bands.map(band => ({
     ...band, height: band.count / max * 100,
-    share: (band.count / (report.value?.totals.amountOrders || 1) * 100).toFixed(1)
+    share: (band.count / (chartSummary.value?.totals.amountOrders || 1) * 100).toFixed(1)
   }))
 })
 const topPriceBand = computed(() => priceBands.value.slice().sort((a, b) => b.count - a.count)[0])
@@ -547,6 +836,7 @@ type Highlight = {
 const hover = shallowRef<Highlight & { title: string; rows: TipRow[]; position: Record<string, string> }>()
 const clearHover = () => { hover.value = undefined }
 const orderCount = (count: number) => count.toLocaleString(locale.value) + ' ' + t('单')
+const salesValue = (amount: number | null) => amount === null ? '—' : formatMoney(amount) + ' ' + currency.value
 function showTip(event: PointerEvent, title: string, rows: TipRow[], highlight: Highlight = {}) {
   const { clientX: x, clientY: y } = event
   const position = {
@@ -565,7 +855,7 @@ function hoverStatus(event: PointerEvent, selected?: Segment) {
   const rows = (selected ? [selected] : statusSegments.value).map(seg => ({
     label: t(seg.label), value: orderCount(seg.count) + ' · ' + seg.percent + '%', color: seg.color
   }))
-  showTip(event, t('总订单') + ' · ' + orderCount(totalOrders.value), rows, { status: selected?.key })
+  showTip(event, t('总订单') + ' · ' + orderCount(chartOrders.value), rows, { status: selected?.key })
 }
 function hoverDonut(event: PointerEvent) {
   const p = svgPosition(event)
@@ -576,7 +866,7 @@ function hoverDonut(event: PointerEvent) {
   if (radius < 46) return hoverStatus(event)
   // 圆环从十二点方向顺时针绘制；按实际弧长定位，跳过零单扇区。
   const length = (Math.atan2(dx, -dy) / (Math.PI * 2) + 1) % 1 * CIRC
-  hoverStatus(event, statusSegments.value.find(seg => seg.count && length < -seg.offset + seg.count / totalOrders.value * CIRC))
+  hoverStatus(event, statusSegments.value.find(seg => seg.count && length < -seg.offset + seg.count / chartOrders.value * CIRC))
 }
 function hoverBand(event: PointerEvent, band: typeof priceBands.value[number]) {
   showTip(event, currency.value + ' · ' + band.label, [
@@ -584,7 +874,8 @@ function hoverBand(event: PointerEvent, band: typeof priceBands.value[number]) {
   ])
 }
 function hoverSeries(event: PointerEvent, series: typeof multiSeries.value[number]) {
-  showTip(event, series.title, [{ label: trendScope.value, value: orderCount(series.orders), color: series.color }], { series: series.id })
+  showTip(event, series.title, [{ label: trendScope.value,
+    value: multiBySales.value ? salesValue(series.sales) : orderCount(series.orders), color: series.color }], { series: series.id })
 }
 function hoverTrend(event: PointerEvent, chart: 'trend' | 'multi') {
   const p = svgPosition(event)
@@ -608,8 +899,9 @@ function hoverTrend(event: PointerEvent, chart: 'trend' | 'multi') {
   const selected = series.find(s => s.id === hit) ?? series.reduce((a, b) => distance(a) <= distance(b) ? a : b)
   const top = [...series].sort((a, b) => b.values[index] - a.values[index]).slice(0, 5)
   if (!top.includes(selected)) top.push(selected)
-  const rows = top.map(s => ({ label: s.label, value: orderCount(s.values[index]), color: s.color, active: s === selected }))
-  showTip(event, day.date + ' · ' + t('合计') + ' ' + total.value, rows, {
+  const rows = top.map(s => ({ label: s.label, value: multiBySales.value ? salesValue(s.values[index]) : orderCount(s.values[index]),
+    color: s.color, active: s === selected }))
+  showTip(event, day.date + ' · ' + t('合计') + ' ' + (multiBySales.value ? salesValue(day.sales) : total.value), rows, {
     chart, series: selected.id, point: { ...selected.points[index], color: selected.color }
   })
 }
@@ -651,6 +943,15 @@ onUnmounted(() => {
   .el-checkbox { margin-left: auto; }
 }
 .report-rules p { margin: 6px 0; line-height: 1.65; }
+.report-fx-notice {
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  background: #fffbeb;
+  color: #92400e;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.6;
+}
 
 .page-head {
   display: flex;
@@ -681,6 +982,15 @@ onUnmounted(() => {
     flex-wrap: wrap;
   }
 
+  .date-trigger {
+    max-width: 100%;
+    min-height: 36px;
+    border-radius: 10px;
+    border-color: rgba(148, 163, 184, 0.22);
+
+    :deep(> span) { gap: 8px; }
+  }
+
   .platform-select {
     width: 132px;
 
@@ -698,31 +1008,22 @@ onUnmounted(() => {
     }
   }
 
-  .range-switch { row-gap: 8px; }
+}
 
-  :deep(.el-radio-button__inner) {
-    border-radius: 10px;
-    border: 1px solid rgba(148, 163, 184, 0.22);
-    background: #fff;
-    color: #64748b;
-    padding: 8px 16px;
-    font-weight: 500;
-    box-shadow: none;
-  }
+.date-panel {
+  max-width: calc(100vw - 40px);
 
-  :deep(.el-radio-button) {
-    margin-right: 8px;
+  :deep(.el-date-range-picker.single-panel) { max-width: 100%; }
+  :deep(.el-date-range-picker__content) { padding: 8px 0 0; }
 
-    &:last-child {
-      margin-right: 0;
-    }
-  }
+  .date-shortcuts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
 
-  :deep(.el-radio-button__original-radio:checked + .el-radio-button__inner) {
-    background: linear-gradient(135deg, #3b82f6 0%, #60a5fa 100%);
-    border-color: transparent;
-    color: #fff;
-    box-shadow: 0 10px 22px -14px rgba(59, 130, 246, 1);
+    .el-button { margin-left: 0; }
   }
 }
 
@@ -1050,7 +1351,35 @@ onUnmounted(() => {
 
 /* ---------- 店铺表现 ---------- */
 
-.group-head { flex-wrap: wrap; }
+.group-head {
+  flex-wrap: wrap;
+
+  .metric-switch { margin-left: auto; }
+}
+
+.sales-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 4px;
+
+  .el-select { width: min(210px, 100%); }
+}
+
+.scope-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover, &[aria-pressed="true"] {
+    color: #2563eb;
+    text-decoration: underline;
+  }
+}
 
 .teams-only .shop-row {
   padding: 10px 0;
@@ -1191,6 +1520,29 @@ onUnmounted(() => {
       }
     }
   }
+}
+
+.member-panel {
+  display: block;
+  border-radius: 8px;
+  overflow: auto;
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  th, td { padding: 8px 10px; text-align: right; white-space: nowrap; }
+  tr > :nth-child(-n+2) { text-align: left; }
+  thead { color: #64748b; }
+  thead th { position: sticky; top: 0; background: #f8fafc; }
+  tbody tr { border-top: 1px solid #e2e8f0; }
+  tbody tr.is-selected { background: #eff6ff; }
+  tbody th { color: #334155; font-weight: 500; }
+
+  .member-empty { margin: 4px 0; color: #64748b; font-size: 12px; }
 }
 
 /* ---------- 地区 ---------- */

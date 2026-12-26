@@ -22,6 +22,7 @@ function apiError(status, payload, platform) {
   else if (/secret|密钥|appid|app_id|appkey/i.test(text)) reason = '请核对应用账号和密钥';
   else if (/权限|permission/i.test(text) || status === 403 || Number(payload?.code) === 403) {
     reason = platform === 'shopify' ? '请核对独立站（Shopify）的多平台「查询平台订单列表」权限'
+      : platform === 'payments' ? '请核对多平台「查询订单管理订单列表」权限'
       : platform === 'amazon' ? '请核对亚马逊订单查询权限' : '请核对接口权限';
   }
   else if (/签名|sign/i.test(text)) reason = '签名未通过';
@@ -54,6 +55,7 @@ async function getAccessToken({ appId, appSecret }) {
 
 const endpoints = {
   amazon: '/erp/sc/data/mws/orders',
+  payments: '/pb/mp/order/v2/list',
   shopify: '/cepfPlatformOrder/open-api/newPlatformOrder/list',
 };
 
